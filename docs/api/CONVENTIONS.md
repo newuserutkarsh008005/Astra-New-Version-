@@ -30,7 +30,7 @@ Error:
 - `details` is optional. For validation errors it holds `{ path, message }` items.
 - 5xx errors never include stack traces, SQL, provider responses or internal messages.
 
-### Error codes (Phase 1)
+### Error codes (Phase 1, `src/core/errors/app-error.js`)
 
 | HTTP | code | When |
 | --- | --- | --- |
@@ -46,7 +46,34 @@ Error:
 | 500 | `INTERNAL_ERROR` | Anything unexpected (logged with the request id) |
 | 503 | `NOT_READY` / `SERVICE_UNAVAILABLE` | Dependency down |
 
-Later phases add domain codes, for example `SLOT_UNAVAILABLE` or `PAYMENT_SIGNATURE_INVALID`, and list them here.
+### Database-mapped codes (Phase 2, `src/database/errors.js`)
+
+Constraint violations are turned into domain errors instead of 500s. A module can map a specific constraint name to its own error first.
+
+| HTTP | code | Cause |
+| --- | --- | --- |
+| 409 | `SLOT_UNAVAILABLE` | Exclusion constraint (`23P01`): overlapping active booking |
+| 409 | `ALREADY_EXISTS` | Unique violation (`23505` / `P2002`) |
+| 409 | `INVARIANT_VIOLATION` | Check constraint (`23514`) or guarded trigger (`55000`) |
+| 409 | `REFERENCE_CONFLICT` | Foreign key violation (`23503` / `P2003`) |
+| 503 | `CONCURRENT_UPDATE` | Serialization failure or deadlock (`40001`, `40P01`); the client may retry |
+
+`details.constraint` names the constraint. The database message, detail and Prisma `meta` are never returned or logged: logs get only the error name, SQL state, constraint name and Prisma code.
+
+### Auth and rate-limit codes (Phase 3)
+
+| HTTP | code | When |
+| --- | --- | --- |
+| 400 | `OAUTH_STATE_INVALID` | Callback state unknown, expired, already used, or not bound to this browser |
+| 400 | `LOGIN_FAILED` | Google rejected the code or the ID token failed a check |
+| 401 | `INVALID_REFRESH_TOKEN` | Refresh token unknown, rotated, revoked or expired |
+| 403 | `ACCOUNT_DISABLED` | Account suspended or deleted |
+| 409 | `EMAIL_IN_USE` | The Google email belongs to another account |
+| 429 | `RATE_LIMITED` | Limit exceeded; `details.limiter` names it, `Retry-After` is set |
+| 503 | `AUTH_NOT_CONFIGURED` | Google client id or secret not set |
+| 503 | `GOOGLE_UNAVAILABLE` | Google timed out or failed |
+
+Later phases add domain codes, for example `PAYMENT_SIGNATURE_INVALID`, and list them here.
 
 Throw `AppError` (`src/core/errors/app-error.js`) for expected failures. Anything else becomes a 500.
 
@@ -65,7 +92,7 @@ Throw `AppError` (`src/core/errors/app-error.js`) for expected failures. Anythin
 5. cors (allow-list from `FRONTEND_ORIGIN`)
 6. *(Phase 6)* raw-body parser for the Razorpay webhook route only, before JSON parsing
 7. `express.json` with a 100 kB limit
-8. *(Phase 3)* rate limiting
+8. rate limiting (Phase 3, in-memory fixed window per IP, `src/core/middleware/rate-limit.js`): `api` 300/min on all of `/api/v1`; `authStart` 20/min, `authCallback` 10/min, `authRefresh` 30/min. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Counters are per process, which is enough for one free-tier instance.
 9. routes: `/health`, `/ready`, `/api/v1`
 10. 404 handler
 11. error handler

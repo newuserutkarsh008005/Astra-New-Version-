@@ -1,14 +1,35 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig, EnvValidationError } from '../../src/config/env.js';
+import { TEST_SECRETS } from '../helpers.js';
 
 const minimal = {
   FRONTEND_ORIGIN: 'http://localhost:5173',
   DATABASE_URL: 'postgresql://user:pw@localhost:5432/astra',
+  ...TEST_SECRETS,
+};
+
+const productionReady = {
+  ...minimal,
+  NODE_ENV: 'production',
+  GOOGLE_CLIENT_ID: 'client-id.apps.googleusercontent.com',
+  GOOGLE_CLIENT_SECRET: 'test-client-secret',
+  GOOGLE_OAUTH_REDIRECT_URI: 'https://app.example.com/auth/callback',
+  ADMIN_EMAILS: 'owner@example.com',
+};
+
+const issueKeys = (fn) => {
+  try {
+    fn();
+  } catch (err) {
+    assert.ok(err instanceof EnvValidationError);
+    return err.issues.map((i) => i.key).sort();
+  }
+  assert.fail('expected EnvValidationError');
 };
 
 describe('loadConfig', () => {
-  it('accepts the minimal Phase 1 configuration and applies defaults', () => {
+  it('accepts the minimal configuration and applies defaults', () => {
     const config = loadConfig(minimal);
     assert.equal(config.nodeEnv, 'development');
     assert.equal(config.port, 3000);
@@ -17,11 +38,12 @@ describe('loadConfig', () => {
     assert.deepEqual(config.corsOrigins, ['http://localhost:5173']);
     assert.equal(config.database.poolMax, 5);
     assert.equal(config.gemini.model, 'gemini-2.5-flash');
+    assert.equal(config.auth.googleConfigured, false);
     assert.ok(Object.isFrozen(config));
   });
 
   it('defaults trust proxy to one hop in production', () => {
-    assert.equal(loadConfig({ ...minimal, NODE_ENV: 'production' }).trustProxy, 1);
+    assert.equal(loadConfig(productionReady).trustProxy, 1);
   });
 
   it('treats blank values as unset', () => {
@@ -47,7 +69,13 @@ describe('loadConfig', () => {
       (err) => {
         assert.ok(err instanceof EnvValidationError);
         const keys = err.issues.map((i) => i.key).sort();
-        assert.deepEqual(keys, ['DATABASE_URL', 'FRONTEND_ORIGIN']);
+        assert.deepEqual(keys, [
+          'DATABASE_URL',
+          'FRONTEND_ORIGIN',
+          'JWT_ACCESS_SECRET',
+          'JWT_REFRESH_SECRET',
+          'TOKEN_ENCRYPTION_KEY',
+        ]);
         assert.match(err.message, /DATABASE_URL: is required/);
         return true;
       },
@@ -80,7 +108,7 @@ describe('loadConfig', () => {
 
   it('validates later-phase keys when they are present', () => {
     const key = Buffer.alloc(32, 7).toString('base64');
-    const config = loadConfig({ ...minimal, TOKEN_ENCRYPTION_KEY: key, JWT_ACCESS_SECRET: 'x'.repeat(32) });
+    const config = loadConfig({ ...minimal, TOKEN_ENCRYPTION_KEY: key });
     assert.equal(config.auth.tokenEncryptionKey, key);
     assert.throws(() => loadConfig({ ...minimal, SUPABASE_URL: 'not a url' }), EnvValidationError);
     assert.throws(() => loadConfig({ ...minimal, ADMIN_EMAILS: 'owner@example.com, nope' }), EnvValidationError);
@@ -88,5 +116,24 @@ describe('loadConfig', () => {
 
   it('rejects a trust proxy value that would trust every hop', () => {
     assert.throws(() => loadConfig({ ...minimal, TRUST_PROXY: 'true' }), EnvValidationError);
+  });
+
+  it('requires the two JWT secrets to differ', () => {
+    const same = 'y'.repeat(40);
+    const keys = issueKeys(() => loadConfig({ ...minimal, JWT_ACCESS_SECRET: same, JWT_REFRESH_SECRET: same }));
+    assert.deepEqual(keys, ['JWT_REFRESH_SECRET']);
+  });
+
+  it('allows at most one astrologer email', () => {
+    const keys = issueKeys(() => loadConfig({ ...minimal, ASTROLOGER_EMAILS: 'a@example.com,b@example.com' }));
+    assert.deepEqual(keys, ['ASTROLOGER_EMAILS']);
+  });
+
+  it('requires Google keys and an admin email in production', () => {
+    const keys = issueKeys(() => loadConfig({ ...minimal, NODE_ENV: 'production' }));
+    assert.deepEqual(keys, ['ADMIN_EMAILS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI']);
+    const config = loadConfig(productionReady);
+    assert.equal(config.auth.googleConfigured, true);
+    assert.deepEqual(config.auth.adminEmails, ['owner@example.com']);
   });
 });

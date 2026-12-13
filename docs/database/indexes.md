@@ -2,7 +2,7 @@
 
 Every secondary index below exists for a query that the architecture or the business workflows already specify. Unique keys that also serve as lookups are listed with their query. PostgreSQL creates primary-key indexes automatically; they are not repeated here.
 
-Status: **Designed**. The `EXPLAIN (ANALYZE, BUFFERS)` check on realistic data is planned for Phase 11 (performance), once real query code exists. At the expected volume (CAPACITY-REQUIREMENTS.md: about 3 sessions a day, under 0.15 GB a year), most of these tables fit in a few pages, so the indexes mainly guard the hot paths and the background sweepers.
+Status: **Designed**. The `EXPLAIN (ANALYZE, BUFFERS)` check on realistic data is planned for Phase 10 (database performance optimisation), once real query code exists. At the expected volume (CAPACITY-REQUIREMENTS.md: about 3 sessions a day, under 0.15 GB a year), most of these tables fit in a few pages, so the indexes mainly guard the hot paths and the background sweepers.
 
 Rule: an index is added only together with the query that needs it, and an index that no query uses is removed (postgres-prisma-engineering skill, rule 14).
 

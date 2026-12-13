@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { classifyDbError, toDomainError } from '../../src/database/errors.js';
 import { withTransaction } from '../../src/database/prisma.js';
+import { ADVISORY_LOCK, lockForTransaction } from '../../src/database/locks.js';
 import { needsDb } from '../helpers.js';
 import {
   openPrisma, resetDb, createUser, createConfig, bookingData, capturedPayment, caught, BASE, HOUR, DAY,
@@ -109,15 +110,41 @@ describe('database integrity (real PostgreSQL)', needsDb, () => {
       const users = await Promise.all(Array.from({ length: 10 }, () => createUser(prisma)));
       const results = await Promise.allSettled(
         users.map((u) =>
-          withTransaction(prisma, (tx) =>
-            tx.booking.create({ data: bookingData(u.id, BASE, { status: 'PENDING_PAYMENT', holdExpiresAt: new Date(Date.now() + 600_000) }) }),
-          ),
+          withTransaction(prisma, async (tx) => {
+            // The booking service does the same (ADR 0005): without the lock, concurrent inserts
+            // can deadlock inside the exclusion-constraint check and all fail.
+            await lockForTransaction(tx, ADVISORY_LOCK.BOOKING_SCHEDULE);
+            return tx.booking.create({ data: bookingData(u.id, BASE, { status: 'PENDING_PAYMENT', holdExpiresAt: new Date(Date.now() + 600_000) }) });
+          }),
         ),
       );
       const ok = results.filter((r) => r.status === 'fulfilled');
       const failed = results.filter((r) => r.status === 'rejected');
       assert.equal(ok.length, 1);
       for (const f of failed) assert.equal(toDomainError(f.reason)?.code, 'SLOT_UNAVAILABLE');
+    });
+
+    it('holds the booking-schedule lock until the holding transaction ends', async () => {
+      const order = [];
+      let release;
+      const gate = new Promise((r) => { release = r; });
+      const first = withTransaction(prisma, async (tx) => {
+        await lockForTransaction(tx, ADVISORY_LOCK.BOOKING_SCHEDULE);
+        order.push('first locked');
+        await gate;
+        order.push('first done');
+      });
+      while (!order.includes('first locked')) await new Promise((r) => setTimeout(r, 5));
+      const second = withTransaction(prisma, async (tx) => {
+        await lockForTransaction(tx, ADVISORY_LOCK.BOOKING_SCHEDULE);
+        order.push('second locked');
+      });
+      await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(order, ['first locked']);
+      release();
+      await Promise.all([first, second]);
+      assert.deepEqual(order, ['first locked', 'first done', 'second locked']);
+      await assert.rejects(() => lockForTransaction(prisma, 1), TypeError);
     });
   });
 

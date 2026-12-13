@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { needsDb, TEST_DATABASE_URL } from './helpers.js';
+import { needsDb, TEST_DATABASE_URL, TEST_SECRETS } from './helpers.js';
 
 const SERVER = resolve(import.meta.dirname, '../src/server.js');
 let cwd;
@@ -49,6 +49,7 @@ describe('server startup', () => {
       LOG_LEVEL: 'info',
       FRONTEND_ORIGIN: 'http://localhost:5173',
       DATABASE_URL: TEST_DATABASE_URL,
+      ...TEST_SECRETS,
     });
 
     const port = await new Promise((res, rej) => {

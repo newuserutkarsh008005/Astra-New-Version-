@@ -7,7 +7,7 @@ import { pinoHttp } from 'pino-http';
 import { requestId } from './core/middleware/request-id.js';
 import { errorHandler, notFoundHandler } from './core/middleware/error-handler.js';
 import { healthRoutes } from './routes/health.js';
-import { apiV1Routes } from './routes/index.js';
+import { apiV1Routes, createLimiters } from './routes/index.js';
 
 export const JSON_BODY_LIMIT = '100kb';
 
@@ -16,9 +16,13 @@ export const JSON_BODY_LIMIT = '100kb';
  * @param {ReturnType<import('./config/env.js').loadConfig>} deps.config
  * @param {import('pino').Logger} deps.logger
  * @param {{ ping: () => Promise<void> }} deps.db
+ * @param {any} [deps.prisma]  Prisma client; without it only health routes are served (Phase 1 tests)
+ * @param {any} [deps.google]  Google OAuth adapter, or null when Google is not configured
+ * @param {ReturnType<typeof createLimiters>} [deps.limiters]
+ * @param {() => number} [deps.now]  clock, injectable for tests
  * @param {(app: import('express').Express) => void} [deps.extraRoutes]  test hook, mounted before 404
  */
-export function createApp({ config, logger, db, extraRoutes }) {
+export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, extraRoutes }) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -53,7 +57,7 @@ export function createApp({ config, logger, db, extraRoutes }) {
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use(healthRoutes({ db, logger }));
-  app.use('/api/v1', apiV1Routes());
+  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, limiters, now }));
   extraRoutes?.(app);
 
   app.use(notFoundHandler());

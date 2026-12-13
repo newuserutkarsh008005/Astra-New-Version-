@@ -11,8 +11,8 @@ Only folders a phase needs are created (CLAUDE.md). The tree below is the target
 | Module | Owns (data, routes, jobs) | Phase | Notes |
 | --- | --- | --- | --- |
 | `auth` | Google sign-in, sessions, refresh tokens, stored Google tokens (encrypted) | 3 | ADR 0001: no passwords, no email verification or reset tokens. |
-| `users` | `User` identity, role (from env allow-lists, D-14), status, deletion (D-30) | 3 | One account per Google identity. |
-| `customers` | Customer profile, preferences, **birth charts** (D-15, several per customer) | 3 | Birth details are sensitive personal data. |
+| `users` | `User` identity, role (from env allow-lists, D-14), status, deletion (D-30) | 3 (deletion: 6) | One account per Google identity. |
+| `customers` | Customer profile, preferences, **birth charts** (D-15, several per customer) | 4 | Birth details are sensitive personal data. |
 | `astrologers` | The single owner-astrologer profile (bio, photo, languages) | 4 | ADR 0004: no onboarding, no verification, no listing of many astrologers. |
 | `services` | Consultation products and prices in paise (D-11) | 4 | |
 | `packs` | Consultation packs, purchased credits, credit ledger (D-16, OD-26) | 4/6 | Provisional: its own module, not part of `payments`. REQUIREMENTS §7 item 4 left this to Phase 2, and this is that decision. A pack payment is still a `payments` order. |
@@ -49,8 +49,8 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
 | Folder | Holds |
 | --- | --- |
 | `src/config/` | `env.js` (the only place that reads `process.env`), `logger.js` |
-| `src/core/` | Errors, middleware, HTTP response helpers. No business rules. |
-| `src/database/` | Connection pool, the Prisma client (`prisma.js`) and the DB-error-to-domain-error mapping (`errors.js`). Owns no tables: each Prisma model's owning module is in [docs/database/DATA-DICTIONARY.md](../database/DATA-DICTIONARY.md). |
+| `src/core/` | Errors, middleware (`require-auth`, `require-role`, `rate-limit`), HTTP response and validation helpers, security primitives (`security/jwt.js`, `security/crypto.js`). No business rules. |
+| `src/database/` | Connection pool, the Prisma client (`prisma.js`) and the DB-error-to-domain-error mapping (`errors.js`) and advisory-lock helpers (`locks.js`). Owns no tables: each Prisma model's owning module is in [docs/database/DATA-DICTIONARY.md](../database/DATA-DICTIONARY.md). |
 | `src/integrations/` | Provider adapters: `google`, `razorpay`, `ai` (Gemini), `storage` (Supabase), `email` (Gmail) |
 | `src/jobs/` | pg-boss setup, queue names, schedules (from Phase 5) |
 | `src/routes/` | Mounting of module routers under `/api/v1` |
@@ -63,7 +63,7 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
    - Services hold the business rules and open transactions.
    - Repositories hold data access, created only where they remove real duplication.
    - Controllers never call Prisma.
-3. **`core/` and `config/` never import from `modules/`.** Modules may import from `core/`, `config/` and `database/`.
+3. **`core/`, `config/`, `database/` and `integrations/` never import from `modules/`.** Modules may import from `core/`, `config/` and `database/`.
 4. **Vendors behind adapters.** Modules depend on `integrations/<provider>` functions with normalised inputs, outputs and errors (retryable or permanent). They never import a vendor SDK.
 5. **Transactions across modules.** The orchestrating service opens the transaction and passes the transaction client (`tx`) to the other module's public service function. It never writes another module's tables itself.
 6. **Side effects through the outbox.** Emails, Meet links and AI jobs are triggered by an outbox row written in the same transaction, then processed by a job. Never by a direct external call inside a transaction.
@@ -71,7 +71,7 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
 8. **Configuration.** Modules receive config values through function or factory arguments, or by importing the frozen config. They never read `process.env`.
 9. **Dependency injection.** Dependencies (prisma, adapters, clock, logger) are passed as factory or function arguments, so tests can replace them. There is no DI container.
 
-A boundary test that fails on deep cross-module imports will be added once a second module exists (backend-architecture skill).
+Rules 1 and 3 are checked by `test/architecture/boundaries.test.js` (added in Phase 3, when `users` became the second module). Code outside `modules/` (for example `src/routes/`) also imports a module only through its `index.js`.
 
 ## 3. Configuration by phase
 

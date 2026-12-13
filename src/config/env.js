@@ -42,8 +42,8 @@ const base64Key32 = z.string().refine(
   { message: 'must be a base64-encoded 32-byte key' },
 );
 
-// Phase 1 needs only the app, logging and database keys. Keys for later phases are validated for
-// format when present and become required when their phase lands (see docs/architecture/MODULES.md).
+// Keys for later phases are validated for format when present and become required when their phase
+// lands (see docs/architecture/MODULES.md). Phase 3 made the token secrets required everywhere.
 const schema = z.object({
   NODE_ENV: z.preprocess(blankToUndefined, z.enum(['development', 'test', 'production']).default('development')),
   PORT: z.preprocess(blankToUndefined, z.coerce.number().int().min(0).max(65535).default(3000)),
@@ -59,10 +59,11 @@ const schema = z.object({
   DIRECT_URL: optional(postgresUrl),
   DB_POOL_MAX: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(20).default(5)),
 
-  // Phase 3 (auth)
-  JWT_ACCESS_SECRET: optional(secret(32)),
-  JWT_REFRESH_SECRET: optional(secret(32)),
-  TOKEN_ENCRYPTION_KEY: optional(base64Key32),
+  // Phase 3 (auth, ADR 0008). Google keys are optional outside production: without them the
+  // Google sign-in endpoints answer 503 AUTH_NOT_CONFIGURED.
+  JWT_ACCESS_SECRET: required(secret(32)),
+  JWT_REFRESH_SECRET: required(secret(32)),
+  TOKEN_ENCRYPTION_KEY: required(base64Key32),
   ADMIN_EMAILS: emailList,
   ASTROLOGER_EMAILS: emailList,
   GOOGLE_CLIENT_ID: optional(z.string()),
@@ -113,6 +114,22 @@ export function loadConfig(source = process.env) {
   const env = result.data;
   const isProduction = env.NODE_ENV === 'production';
 
+  // Cross-field and production-only rules (names only in messages, never values).
+  const issues = [];
+  if (env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
+    issues.push({ key: 'JWT_REFRESH_SECRET', message: 'must differ from JWT_ACCESS_SECRET' });
+  }
+  if (env.ASTROLOGER_EMAILS.length > 1) {
+    issues.push({ key: 'ASTROLOGER_EMAILS', message: 'may list at most one email (one astrologer, R-AST-1)' });
+  }
+  if (isProduction) {
+    for (const key of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI']) {
+      if (!env[key]) issues.push({ key, message: 'is required in production' });
+    }
+    if (env.ADMIN_EMAILS.length === 0) issues.push({ key: 'ADMIN_EMAILS', message: 'is required in production' });
+  }
+  if (issues.length > 0) throw new EnvValidationError(issues);
+
   return Object.freeze({
     nodeEnv: env.NODE_ENV,
     isProduction,
@@ -127,6 +144,7 @@ export function loadConfig(source = process.env) {
       jwtAccessSecret: env.JWT_ACCESS_SECRET,
       jwtRefreshSecret: env.JWT_REFRESH_SECRET,
       tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY,
+      googleConfigured: Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GOOGLE_OAUTH_REDIRECT_URI),
       adminEmails: Object.freeze(env.ADMIN_EMAILS),
       astrologerEmails: Object.freeze(env.ASTROLOGER_EMAILS),
       google: Object.freeze({

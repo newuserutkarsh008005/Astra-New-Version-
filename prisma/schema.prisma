@@ -247,8 +247,10 @@ model User {
 // Owner: auth. Short-lived OAuth state + PKCE verifier; single use.
 model OAuthState {
   id                    String    @id @default(uuid()) @db.Uuid
-  stateHash             String    @unique // SHA-256 of the random state
+  stateHash             String    @unique // HMAC-SHA256 of the random state (ADR 0008)
   codeVerifierEncrypted String // AES-256-GCM, TOKEN_ENCRYPTION_KEY
+  nonceHash             String // HMAC-SHA256 of the OIDC nonce sent to Google (ADR 0008)
+  bindingHash           String // HMAC-SHA256 of the browser binding value (ADR 0008)
   redirectPath          String?
   expiresAt             DateTime  @db.Timestamptz
   consumedAt            DateTime? @db.Timestamptz

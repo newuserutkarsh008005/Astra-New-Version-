@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { loadConfig, EnvValidationError } from './config/env.js';
 import { createLogger } from './config/logger.js';
 import { createDatabase } from './database/pool.js';
+import { createPrisma } from './database/prisma.js';
+import { createGoogleOAuth } from './integrations/google/oauth.js';
 import { createApp } from './app.js';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -24,7 +26,11 @@ try {
 
 const logger = createLogger({ level: config.logLevel });
 const db = createDatabase({ url: config.database.url, poolMax: config.database.poolMax, logger });
-const app = createApp({ config, logger, db });
+const prisma = createPrisma({ url: config.database.url, poolMax: config.database.poolMax });
+// Google sign-in is optional until the OAuth client exists; /auth/google/* answers 503 AUTH_NOT_CONFIGURED.
+const google = config.auth.googleConfigured ? createGoogleOAuth(config.auth.google) : null;
+if (!google) logger.warn('Google OAuth is not configured; sign-in endpoints will return 503');
+const app = createApp({ config, logger, db, prisma, google });
 
 const server = app.listen(config.port, () => {
   const { port } = server.address();
@@ -46,6 +52,7 @@ async function shutdown(signal) {
   try {
     await new Promise((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
     server.closeIdleConnections?.();
+    await prisma.$disconnect();
     await db.close();
     logger.info('shutdown complete');
     process.exit(0);

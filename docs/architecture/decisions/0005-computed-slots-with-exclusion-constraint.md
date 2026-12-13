@@ -39,6 +39,15 @@
 - Tested in `test/database/integrity.test.js` ("bookings — exclusion constraint"), including 10 concurrent reservations of one slot with exactly one success.
 - Rows whose hold has expired keep the slot until the expiry job marks them `EXPIRED`. The booking service must expire stale holds for the requested range inside the reservation transaction (Phase 5), so a slow job never blocks a customer.
 
+## Amendment — 2026-12-14: serialise reservations with an advisory lock
+
+- **Finding (Phase 3 test runs):** the 10-way concurrency test failed intermittently with 0 winners. The PostgreSQL log showed `deadlock detected` between concurrent INSERTs into `bookings` "while checking exclusion constraint". This is known PostgreSQL behaviour: each insert waits on the other's uncommitted row. `withTransaction` retries `40P01`, but the retries raced again and ended in deadlocks, statement timeouts or transaction timeouts. No contender won, and the errors mapped to `CONCURRENT_UPDATE`, not `SLOT_UNAVAILABLE`.
+- **Decision:** every transaction that creates a booking or changes its time range (reserve, propose or accept a reschedule, re-activate) first calls `lockForTransaction(tx, ADVISORY_LOCK.BOOKING_SCHEDULE)` from `src/database/locks.js`. That is `pg_advisory_xact_lock` on a fixed key, released automatically at commit or rollback. Contenders queue, so the constraint check only sees committed rows: one wins and the rest get `23P01` → `SLOT_UNAVAILABLE`.
+- **Why one key and not one per slot:** a booking can hold two ranges at once (current plus proposed slot), so per-slot keys would need ordered multi-key locking. With one astrologer and three slots a day, one key costs nothing measurable.
+- **The exclusion constraint stays** as the guarantee; the lock only makes contention resolve cleanly. A writer that forgets the lock is still safe, but may fail with `CONCURRENT_UPDATE`.
+- **Evidence:** `test/database/integrity.test.js` ("lets exactly one of ten concurrent reservations of a slot succeed", "holds the booking-schedule lock until the holding transaction ends"). The file passed 8 runs out of 8 on 2026-12-14.
+- **Revisit:** with more astrologers, use a key per astrologer.
+
 ## Revisit conditions
 
 - More than one astrologer (ADR 0004 reversed): add `astrologerId` to the key, which needs `btree_gist`; check that the hosting database offers it.

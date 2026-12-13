@@ -41,7 +41,21 @@ At startup, the app validates every environment variable (`src/config/env.js`). 
 
 - `GET /health`: liveness. Never touches the database.
 - `GET /ready`: readiness. Returns 503 when the database is unreachable.
-- `/api/v1/*`: business routes, from Phase 3 onwards.
+- `/api/v1/*`: business routes. Phase 3 adds the routes below. Tokens travel in JSON bodies and the `Authorization: Bearer` header, never in cookies or URLs (ADR 0008; detail in docs/security/).
+
+| Method and path | Auth | Purpose |
+| --- | --- | --- |
+| `POST /api/v1/auth/google/start` | none (20/min per IP) | Starts Google login: returns `authorizationUrl` and a `binding` value the frontend keeps in session storage |
+| `POST /api/v1/auth/google/callback` | none (10/min per IP) | Takes `code`, `state` and `binding`; checks state, PKCE, nonce and binding; returns tokens in the JSON body |
+| `POST /api/v1/auth/refresh` | refresh token in the body (30/min per IP) | Rotates the refresh token; reuse revokes the session |
+| `POST /api/v1/auth/logout` | bearer | Revokes the current session |
+| `POST /api/v1/auth/logout-all` | bearer | Revokes every session of the user |
+| `GET /api/v1/auth/sessions` | bearer | Lists the user's own active sessions |
+| `DELETE /api/v1/auth/sessions/:id` | bearer | Revokes one of the user's own sessions (another user's id gives 404) |
+| `GET /api/v1/users/me` | bearer | Own profile |
+| `PATCH /api/v1/users/me` | bearer | Updates own display name, phone or time zone |
+
+Google login needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_OAUTH_REDIRECT_URI`. Without them the two Google endpoints answer 503 `AUTH_NOT_CONFIGURED`; everything else still works.
 
 ## Dependencies and why
 

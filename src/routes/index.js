@@ -1,7 +1,38 @@
 // Route registry. Module routers are mounted under /api/v1 as their phases land (docs/architecture/MODULES.md).
 import { Router } from 'express';
+import { rateLimit, RATE_LIMITS } from '../core/middleware/rate-limit.js';
+import { requireAuth } from '../core/middleware/require-auth.js';
+import { authRoutes, createAuthService } from '../modules/auth/index.js';
+import { rolesFor, userRoutes } from '../modules/users/index.js';
 
-export function apiV1Routes() {
+/** One limiter instance per name, so tests can build an app with fresh counters. */
+export function createLimiters({ now } = {}) {
+  const make = (name) => rateLimit({ name, ...RATE_LIMITS[name], now });
+  return {
+    api: make('api'),
+    authStart: make('authStart'),
+    authCallback: make('authCallback'),
+    authRefresh: make('authRefresh'),
+  };
+}
+
+/**
+ * @param {object} [deps]
+ * @param {any} [deps.config]
+ * @param {any} [deps.prisma]   modules that need the database are mounted only when it is given
+ * @param {any} [deps.google]   Google OAuth adapter, or null when Google is not configured
+ * @param {ReturnType<typeof createLimiters>} [deps.limiters]
+ * @param {() => number} [deps.now]
+ */
+export function apiV1Routes({ config, prisma, google = null, limiters = createLimiters(), now = Date.now } = {}) {
   const router = Router();
+  if (!prisma) return router;
+
+  const roles = rolesFor(config);
+  const authenticate = requireAuth({ config, prisma, rolesFor: roles, now });
+  const auth = createAuthService({ config, prisma, google, rolesFor: roles, now });
+
+  router.use(authRoutes({ auth, authenticate, limiters }));
+  router.use(userRoutes({ prisma, authenticate }));
   return router;
 }

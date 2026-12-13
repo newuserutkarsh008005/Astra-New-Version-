@@ -83,13 +83,15 @@ Raw constraints: `users_email_lowercase`
 
 ### OAuthState
 
-Table `oauth_states`. Owner: auth. Short-lived OAuth state + PKCE verifier; single use.
+Table `oauth_states`. Owner: auth. Short-lived (10 minutes) OAuth login state: PKCE verifier, nonce and browser binding; single use (consumed by a guarded update).
 
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `id` | String (Uuid) | no | uuid() | PK |
-| `stateHash` | String | no |  | unique; SHA-256 of the random state |
+| `stateHash` | String | no |  | unique; HMAC-SHA256 of the random state (ADR 0008) |
 | `codeVerifierEncrypted` | String | no |  | AES-256-GCM, TOKEN_ENCRYPTION_KEY |
+| `nonceHash` | String | no |  | HMAC-SHA256 of the OIDC nonce sent to Google; compared with the ID token's `nonce` (ADR 0008, migration `20261213203101`) |
+| `bindingHash` | String | no |  | HMAC-SHA256 of the browser binding value held in the `__Host-` cookie (ADR 0008, migration `20261213203101`) |
 | `redirectPath` | String | yes |  |  |
 | `expiresAt` | DateTime (Timestamptz) | no |  |  |
 | `consumedAt` | DateTime (Timestamptz) | yes |  |  |
