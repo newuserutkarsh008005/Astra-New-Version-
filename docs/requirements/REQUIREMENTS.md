@@ -360,7 +360,7 @@ Each requirement has an ID so later phases can reference it. Workflow detail is 
 
 ## 7. Conflicts with ARCHITECTURE.md, for the owner to resolve
 
-CLAUDE.md says ARCHITECTURE.md wins when an instruction conflicts with it. The owner's decisions below conflict with it, so each needs an accepted ADR before ARCHITECTURE.md is changed. All four ADRs are **Proposed**, awaiting the owner's review.
+CLAUDE.md says ARCHITECTURE.md wins when an instruction conflicts with it. The owner's decisions below conflict with it, so each needs an accepted ADR before ARCHITECTURE.md is changed. All four ADRs were **accepted on 2026-12-13 under delegated authority** and are marked for the owner's re-review.
 
 1. **§6.1 and §5.3 A list email-based authentication, password storage and account recovery.** D-04 is Google sign-in only.
    - Under D-04, `PasswordResetToken`, `EmailVerificationToken` and any password credential are not needed.

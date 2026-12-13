@@ -2,7 +2,7 @@
 
 `ARCHITECTURE.md` is the authoritative architecture, decision and roadmap reference. Read the relevant sections before any change. These rules are permanent; the details live there, not here.
 
-**Current phase:** Phase 1 — Architecture and project foundation (Phase 0 complete 2026-12-13, see docs/requirements/PHASE-0-COMPLETION.md). Update this line only when a phase's acceptance criteria (ARCHITECTURE.md §15) are met and recorded.
+**Current phase:** Phase 2 — Database architecture and design (Phase 0 complete 2026-12-13, see docs/requirements/PHASE-0-COMPLETION.md; Phase 1 complete 2026-12-13, see docs/requirements/PHASE-1-COMPLETION.md). Update this line only when a phase's acceptance criteria (ARCHITECTURE.md §15) are met and recorded.
 
 ## Scope
 - Backend only. Never implement frontend, UI, mobile or frontend deployment work.

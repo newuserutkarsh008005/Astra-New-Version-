@@ -1,0 +1,148 @@
+// Environment configuration: the only place that reads process.env (ARCHITECTURE.md §14, CLAUDE.md).
+// Validates at startup and fails fast. Error messages name the offending keys, never their values.
+import { z } from 'zod';
+
+// Treat empty strings ("KEY=") as unset so optional keys can sit blank in .env.
+const blankToUndefined = (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value);
+const optional = (schema) => z.preprocess(blankToUndefined, schema.optional());
+const required = (schema) => z.preprocess(blankToUndefined, schema);
+
+const postgresUrl = z
+  .string()
+  .refine((v) => /^postgres(ql)?:\/\//.test(v), { message: 'must be a postgres:// or postgresql:// URL' });
+
+const httpUrl = z.string().refine((v) => /^https?:\/\/[^\s]+$/.test(v), { message: 'must be an http(s) URL' });
+
+const csv = (itemSchema) =>
+  z.preprocess(
+    (v) =>
+      typeof v === 'string'
+        ? v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : v,
+    z.array(itemSchema),
+  );
+
+const emailList = optional(csv(z.email({ message: 'must be a comma-separated list of emails' }))).transform(
+  (list) => (list ?? []).map((e) => e.toLowerCase()),
+);
+
+const secret = (min) => z.string().min(min, { message: `must be at least ${min} characters` });
+
+const base64Key32 = z.string().refine(
+  (v) => {
+    try {
+      return Buffer.from(v, 'base64').length === 32;
+    } catch {
+      return false;
+    }
+  },
+  { message: 'must be a base64-encoded 32-byte key' },
+);
+
+// Phase 1 needs only the app, logging and database keys. Keys for later phases are validated for
+// format when present and become required when their phase lands (see docs/architecture/MODULES.md).
+const schema = z.object({
+  NODE_ENV: z.preprocess(blankToUndefined, z.enum(['development', 'test', 'production']).default('development')),
+  PORT: z.preprocess(blankToUndefined, z.coerce.number().int().min(0).max(65535).default(3000)),
+  LOG_LEVEL: z.preprocess(
+    blankToUndefined,
+    z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  ),
+  // Number of reverse-proxy hops in front of the app (Render: 1). Never "true": that trusts spoofed X-Forwarded-For.
+  TRUST_PROXY: optional(z.coerce.number().int().min(0).max(5)),
+  APP_BASE_URL: optional(httpUrl),
+  FRONTEND_ORIGIN: required(csv(httpUrl).pipe(z.array(httpUrl).min(1, { message: 'needs at least one origin' }))),
+  DATABASE_URL: required(postgresUrl),
+  DIRECT_URL: optional(postgresUrl),
+  DB_POOL_MAX: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(20).default(5)),
+
+  // Phase 3 (auth)
+  JWT_ACCESS_SECRET: optional(secret(32)),
+  JWT_REFRESH_SECRET: optional(secret(32)),
+  TOKEN_ENCRYPTION_KEY: optional(base64Key32),
+  ADMIN_EMAILS: emailList,
+  ASTROLOGER_EMAILS: emailList,
+  GOOGLE_CLIENT_ID: optional(z.string()),
+  GOOGLE_CLIENT_SECRET: optional(z.string()),
+  GOOGLE_OAUTH_REDIRECT_URI: optional(httpUrl),
+
+  // Phase 6 (payments). Test-mode keys only until live KYC.
+  RAZORPAY_KEY_ID: optional(z.string()),
+  RAZORPAY_KEY_SECRET: optional(z.string()),
+  RAZORPAY_WEBHOOK_SECRET: optional(z.string()),
+
+  // Phase 8 (AI) and storage
+  GEMINI_API_KEY: optional(z.string()),
+  GEMINI_MODEL: z.preprocess(blankToUndefined, z.string().default('gemini-2.5-flash')),
+  SUPABASE_URL: optional(httpUrl),
+  SUPABASE_SERVICE_ROLE_KEY: optional(z.string()),
+
+  // Operations
+  MAINTENANCE_CRON_SECRET: optional(secret(32)),
+  SENTRY_DSN: optional(httpUrl),
+});
+
+export class EnvValidationError extends Error {
+  constructor(issues) {
+    const lines = issues.map((i) => `  - ${i.key}: ${i.message}`);
+    super(`Invalid environment configuration:\n${lines.join('\n')}`);
+    this.name = 'EnvValidationError';
+    this.issues = issues;
+  }
+}
+
+/**
+ * Parse and validate configuration from an env-like object.
+ * @param {Record<string, string | undefined>} source
+ * @returns {Readonly<object>} frozen config
+ * @throws {EnvValidationError} listing keys and reasons, never values
+ */
+export function loadConfig(source = process.env) {
+  const result = schema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues.map((issue) => ({
+      key: String(issue.path[0] ?? '(root)'),
+      message: issue.code === 'invalid_type' && issue.input === undefined ? 'is required' : issue.message,
+    }));
+    throw new EnvValidationError(issues);
+  }
+
+  const env = result.data;
+  const isProduction = env.NODE_ENV === 'production';
+
+  return Object.freeze({
+    nodeEnv: env.NODE_ENV,
+    isProduction,
+    isTest: env.NODE_ENV === 'test',
+    port: env.PORT,
+    logLevel: env.LOG_LEVEL,
+    trustProxy: env.TRUST_PROXY ?? (isProduction ? 1 : 0),
+    appBaseUrl: env.APP_BASE_URL,
+    corsOrigins: Object.freeze([...env.FRONTEND_ORIGIN]),
+    database: Object.freeze({ url: env.DATABASE_URL, directUrl: env.DIRECT_URL, poolMax: env.DB_POOL_MAX }),
+    auth: Object.freeze({
+      jwtAccessSecret: env.JWT_ACCESS_SECRET,
+      jwtRefreshSecret: env.JWT_REFRESH_SECRET,
+      tokenEncryptionKey: env.TOKEN_ENCRYPTION_KEY,
+      adminEmails: Object.freeze(env.ADMIN_EMAILS),
+      astrologerEmails: Object.freeze(env.ASTROLOGER_EMAILS),
+      google: Object.freeze({
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI,
+      }),
+    }),
+    razorpay: Object.freeze({
+      keyId: env.RAZORPAY_KEY_ID,
+      keySecret: env.RAZORPAY_KEY_SECRET,
+      webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+    }),
+    gemini: Object.freeze({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }),
+    supabase: Object.freeze({ url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY }),
+    maintenanceCronSecret: env.MAINTENANCE_CRON_SECRET,
+    sentryDsn: env.SENTRY_DSN,
+  });
+}

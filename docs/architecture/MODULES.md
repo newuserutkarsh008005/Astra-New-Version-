@@ -1,0 +1,92 @@
+# Module ownership and dependency rules
+
+Status: **Implemented (documentation)**, Phase 1, 2026-12-13.
+
+This document applies ARCHITECTURE.md §4 and §4.1 to the reduced scope in ADRs 0001–0004 and `docs/requirements/REQUIREMENTS.md`. Where the two disagree, the ADRs win.
+
+Only folders a phase needs are created (CLAUDE.md). The tree below is the target, not a scaffold.
+
+## 1. Modules and what each owns
+
+| Module | Owns (data, routes, jobs) | Phase | Notes |
+| --- | --- | --- | --- |
+| `auth` | Google sign-in, sessions, refresh tokens, stored Google tokens (encrypted) | 3 | ADR 0001: no passwords, no email verification or reset tokens. |
+| `users` | `User` identity, role (from env allow-lists, D-14), status, deletion (D-30) | 3 | One account per Google identity. |
+| `customers` | Customer profile, preferences, **birth charts** (D-15, several per customer) | 3 | Birth details are sensitive personal data. |
+| `astrologers` | The single owner-astrologer profile (bio, photo, languages) | 4 | ADR 0004: no onboarding, no verification, no listing of many astrologers. |
+| `services` | Consultation products and prices in paise (D-11) | 4 | |
+| `packs` | Consultation packs, purchased credits, credit ledger (D-16, OD-26) | 4/6 | Provisional: its own module, not part of `payments`. REQUIREMENTS §7 item 4 left this to Phase 2, and this is that decision. A pack payment is still a `payments` order. |
+| `availability` | Slot configuration (D-17), blocked dates and times, the booking window (D-18) | 4 | Not a per-astrologer weekly schedule (ADR 0004). |
+| `slots` | Slot instances, reservation and the 10-minute hold (D-20) | 5 | The slot uniqueness invariant lives in the DB. |
+| `bookings` | Booking lifecycle, the one-time reschedule (D-21), cancellation | 5 | Orchestrates slots + payments + packs inside one transaction. |
+| `payments` | Razorpay orders, verification, webhooks, reconciliation | 6 | Webhooks are idempotent. |
+| `refunds` | Refund lifecycle, tiers (D-07), admin override (D-22) | 6 | Formula C-1 is provisional. |
+| `consultations` | Consultation lifecycle, consent, no-show and dispute reports (D-27), **transcript-segment intake** from the browser | 7 | Replaces the dropped `recordings` and `transcription` modules (ADR 0003). Transcript text is short-lived (C-4). |
+| `meetings` | Google Meet link creation and updates | 7 | Through `integrations/google`. |
+| `ai-processing` | Summary and insight jobs, processing versions, usage and quota tracking | 8 | Gemini free tier (D-25), queued when out of quota. |
+| `consultation-intelligence` | Longitudinal customer insights built from summaries | 8 | Only summaries and insights are kept (D-24). |
+| `reports` | Report generation and release (D-26) | 9 | |
+| `documents` | Object references, signed URLs, access checks | 9 | Supabase Storage (D-12). No files in Postgres. |
+| `notifications` | Email and in-app notifications, outbox consumers | 7 | Gmail API (D-13). |
+| `reviews` | Customer reviews and post-moderation (D-28) | 9 | New: not in ARCHITECTURE.md §4.1. |
+| `admin` | Admin operations across modules, audit log | 10 | Calls other modules' public APIs only. |
+| `analytics` | Read-only business and operational reporting | 10 | Reads only. Never writes to other modules' tables. |
+
+Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
+
+### Dropped from ARCHITECTURE.md §4.1
+
+| Module | Why | ADR |
+| --- | --- | --- |
+| `recordings` | No recordings. Transcription happens live in the browser. | 0003 |
+| `transcription` | No backend transcription provider. | 0003 |
+| `integrations/transcription-providers` | Same. | 0003 |
+| `commissions` | Single owner-astrologer, no platform fee. | 0004 |
+| `subscriptions` | Replaced by `packs`. | 0004 |
+
+### Infrastructure (not business modules)
+
+| Folder | Holds |
+| --- | --- |
+| `src/config/` | `env.js` (the only place that reads `process.env`), `logger.js` |
+| `src/core/` | Errors, middleware, HTTP response helpers. No business rules. |
+| `src/database/` | Connection pool, and from Phase 2 the Prisma client and transaction helper |
+| `src/integrations/` | Provider adapters: `google`, `razorpay`, `ai` (Gemini), `storage` (Supabase), `email` (Gmail) |
+| `src/jobs/` | pg-boss setup, queue names, schedules (from Phase 5) |
+| `src/routes/` | Mounting of module routers under `/api/v1` |
+
+## 2. Dependency rules
+
+1. **Public entry point.** Each module exposes `src/modules/<name>/index.js`. Other modules import only from that file. They never deep-import another module's repository, internal helpers or Prisma queries.
+2. **Layers inside a module:** `routes → controller → service → repository`.
+   - Controllers handle HTTP only: parse, validate, call a service, send the response.
+   - Services hold the business rules and open transactions.
+   - Repositories hold data access, created only where they remove real duplication.
+   - Controllers never call Prisma.
+3. **`core/` and `config/` never import from `modules/`.** Modules may import from `core/`, `config/` and `database/`.
+4. **Vendors behind adapters.** Modules depend on `integrations/<provider>` functions with normalised inputs, outputs and errors (retryable or permanent). They never import a vendor SDK.
+5. **Transactions across modules.** The orchestrating service opens the transaction and passes the transaction client (`tx`) to the other module's public service function. It never writes another module's tables itself.
+6. **Side effects through the outbox.** Emails, Meet links and AI jobs are triggered by an outbox row written in the same transaction, then processed by a job. Never by a direct external call inside a transaction.
+7. **No cycles.** If A needs B and B needs A, move the workflow into an orchestrating service, or use an outbox event.
+8. **Configuration.** Modules receive config values through function or factory arguments, or by importing the frozen config. They never read `process.env`.
+9. **Dependency injection.** Dependencies (prisma, adapters, clock, logger) are passed as factory or function arguments, so tests can replace them. There is no DI container.
+
+A boundary test that fails on deep cross-module imports will be added once a second module exists (backend-architecture skill).
+
+## 3. Configuration by phase
+
+`src/config/env.js` validates every variable at startup and exits with the names (never the values) of the invalid ones.
+
+| Variable | Required from | Notes |
+| --- | --- | --- |
+| `NODE_ENV`, `PORT`, `LOG_LEVEL`, `TRUST_PROXY`, `DB_POOL_MAX` | Phase 1 | Have defaults. |
+| `FRONTEND_ORIGIN`, `DATABASE_URL` | Phase 1 | Required. |
+| `DIRECT_URL` | Phase 2 | Used by migrations. |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `TOKEN_ENCRYPTION_KEY`, `ADMIN_EMAILS`, `ASTROLOGER_EMAILS`, `GOOGLE_*` | Phase 3 | Format-checked now when present. |
+| `RAZORPAY_*` | Phase 6 | |
+| `MAINTENANCE_CRON_SECRET` | Phase 5 | External cron (ADR 0002). |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Phase 8 | |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Phase 9 | |
+| `SENTRY_DSN`, `APP_BASE_URL` | Optional | |
+
+When a phase starts using a variable, it becomes required in `env.js` for that phase, and a test covers it.

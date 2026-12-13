@@ -1,0 +1,63 @@
+// Express application factory. Dependencies are injected so tests can build the app without a
+// network listener and with a fake or real database.
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { pinoHttp } from 'pino-http';
+import { requestId } from './core/middleware/request-id.js';
+import { errorHandler, notFoundHandler } from './core/middleware/error-handler.js';
+import { healthRoutes } from './routes/health.js';
+import { apiV1Routes } from './routes/index.js';
+
+export const JSON_BODY_LIMIT = '100kb';
+
+/**
+ * @param {object} deps
+ * @param {ReturnType<import('./config/env.js').loadConfig>} deps.config
+ * @param {import('pino').Logger} deps.logger
+ * @param {{ ping: () => Promise<void> }} deps.db
+ * @param {(app: import('express').Express) => void} [deps.extraRoutes]  test hook, mounted before 404
+ */
+export function createApp({ config, logger, db, extraRoutes }) {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+
+  // Order matters (express-api-engineering): request id -> logger -> security headers -> CORS ->
+  // raw-body webhook routes (Phase 6) -> JSON parser -> rate limits (Phase 3) -> routes -> 404 -> errors.
+  app.use(requestId());
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => req.id,
+      customLogLevel: (req, res, err) => (err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info'),
+      autoLogging: { ignore: (req) => req.url === '/health' },
+      serializers: {
+        req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+        res: (res) => ({ statusCode: res.statusCode }),
+      },
+    }),
+  );
+  app.use(helmet());
+
+  const allowed = new Set(config.corsOrigins);
+  app.use(
+    cors({
+      origin: (origin, callback) => callback(null, !origin || allowed.has(origin)),
+      credentials: true,
+      exposedHeaders: ['X-Request-Id'],
+    }),
+  );
+
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
+
+  app.use(healthRoutes({ db, logger }));
+  app.use('/api/v1', apiV1Routes());
+  extraRoutes?.(app);
+
+  app.use(notFoundHandler());
+  app.use(errorHandler({ logger }));
+
+  return app;
+}
