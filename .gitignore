@@ -1,0 +1,14 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+coverage/
+dist/
+
+# OS and editor
+.DS_Store
+*.log
+.claude/settings.local.json
