@@ -50,7 +50,7 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
 | --- | --- |
 | `src/config/` | `env.js` (the only place that reads `process.env`), `logger.js` |
 | `src/core/` | Errors, middleware, HTTP response helpers. No business rules. |
-| `src/database/` | Connection pool, and from Phase 2 the Prisma client and transaction helper |
+| `src/database/` | Connection pool, the Prisma client (`prisma.js`) and the DB-error-to-domain-error mapping (`errors.js`). Owns no tables: each Prisma model's owning module is in [docs/database/DATA-DICTIONARY.md](../database/DATA-DICTIONARY.md). |
 | `src/integrations/` | Provider adapters: `google`, `razorpay`, `ai` (Gemini), `storage` (Supabase), `email` (Gmail) |
 | `src/jobs/` | pg-boss setup, queue names, schedules (from Phase 5) |
 | `src/routes/` | Mounting of module routers under `/api/v1` |

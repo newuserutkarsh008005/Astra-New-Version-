@@ -7,6 +7,7 @@ Backend API for ASTRA, an astrology consultation platform: a modular monolith bu
 - Module ownership and dependency rules: [docs/architecture/MODULES.md](docs/architecture/MODULES.md)
 - API conventions: [docs/api/CONVENTIONS.md](docs/api/CONVENTIONS.md)
 - Testing: [docs/testing.md](docs/testing.md)
+- Database: [docs/database/](docs/database/) (ER diagram, data dictionary, indexes, retention)
 
 ## Requirements
 
@@ -18,6 +19,7 @@ Backend API for ASTRA, an astrology consultation platform: a modular monolith bu
 ```bash
 npm install
 cp .env.example .env      # then fill in values; never commit .env, never paste keys into chat
+npm run db:migrate        # apply migrations (uses DIRECT_URL, else DATABASE_URL)
 npm run dev               # node --watch src/server.js
 ```
 
@@ -30,6 +32,10 @@ At startup, the app validates every environment variable (`src/config/env.js`). 
 | `npm start` | Runs the HTTP server |
 | `npm run dev` | Runs the HTTP server, restarting on file changes |
 | `npm test` | Runs all tests. Set `TEST_DATABASE_URL` to include the DB tests. |
+| `npm run db:generate` | Generates the Prisma client into `src/generated/prisma` (gitignored). Also runs on `npm install`. |
+| `npm run db:migrate` | Applies pending migrations (`prisma migrate deploy`). Safe for any environment. |
+| `npm run db:migrate:dev` | Creates a new migration. Local only; use `--create-only` when raw SQL must be added. |
+| `npm run db:status` | Shows which migrations are applied. |
 
 ## Endpoints so far
 
@@ -46,7 +52,9 @@ At startup, the app validates every environment variable (`src/config/env.js`). 
 | `zod` | Validation of environment variables at startup, and of requests later |
 | `helmet` | Standard security headers |
 | `cors` | Allow-list of frontend origins |
-| `pg` | Postgres pool for the readiness ping. Used by the Prisma driver adapter from Phase 2. |
+| `pg` | Postgres pool for the readiness ping, and the driver under the Prisma adapter |
+| `@prisma/client`, `@prisma/adapter-pg` (7.10.1, pinned) | Prisma client from the fixed stack; Prisma 7 needs a driver adapter (ADR 0007) |
+| `prisma` (dev, 7.10.1, pinned) | Schema and migrations CLI. `npm audit` reports a high-severity advisory in its transitive `effect` dependency. The app never loads `effect` at runtime; see docs/requirements/PHASE-2-COMPLETION.md. |
 | `supertest` (dev) | HTTP tests without opening a port |
 
 New dependencies must be justified here before they are added (CLAUDE.md).

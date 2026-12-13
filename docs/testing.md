@@ -41,6 +41,14 @@ export TEST_DATABASE_URL=postgresql://astra@localhost:5433/astra_test
 
 Trust auth means no password. Use it only on a local machine.
 
+Before running the DB tests, apply the migrations to the test database:
+
+```bash
+DATABASE_URL=$TEST_DATABASE_URL DIRECT_URL= npx prisma migrate deploy
+```
+
+The DB tests (`test/database/`) check the constraints, the exclusion constraint, the triggers and the transaction behaviour against this real schema. If you edit an unapplied migration, drop and recreate the database, then deploy again.
+
 ## What every change must include
 
 See ARCHITECTURE.md §12 and `.claude/skills/backend-testing-quality`:
@@ -54,4 +62,9 @@ Report the command that was run and its real result. Use the status labels in AR
 
 ## CI
 
-`.github/workflows/ci.yml` runs `npm ci` and `npm test` on Node 22 and 24, with a PostgreSQL 16 service container and `TEST_DATABASE_URL` set, so CI never skips the DB tests.
+`.github/workflows/ci.yml` runs on Node 22 and 24 with a PostgreSQL 16 service container:
+
+1. `npm ci` (which runs `prisma generate`);
+2. `prisma migrate deploy` on the empty database, proving the migrations apply cleanly;
+3. `prisma migrate diff ... --exit-code`, which fails if `schema.prisma` has drifted from the migrations;
+4. `npm test`, with `TEST_DATABASE_URL` set, so CI never skips the DB tests.
