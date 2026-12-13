@@ -26,7 +26,26 @@ export const REVOKE_REASONS = Object.freeze({
   LOGOUT_ALL: 'LOGOUT_ALL',
   USER_REVOKED: 'USER_REVOKED',
   REFRESH_TOKEN_REUSE: 'REFRESH_TOKEN_REUSE',
+  ADMIN_SUSPENDED: 'ADMIN_SUSPENDED',
 });
+
+/**
+ * Revokes every open session of a user, and their refresh tokens, inside the caller's transaction.
+ * Used by other modules (admin suspension) through the auth module's public entry point.
+ * @returns {Promise<number>} the number of sessions revoked
+ */
+export async function revokeAllSessionsTx(tx, userId, reason, at) {
+  if (!Object.values(REVOKE_REASONS).includes(reason)) throw new Error(`unknown revoke reason ${reason}`);
+  const { count } = await tx.session.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: at, revokeReason: reason },
+  });
+  await tx.refreshToken.updateMany({
+    where: { session: { userId }, revokedAt: null },
+    data: { revokedAt: at },
+  });
+  return count;
+}
 
 // ── Errors ──────────────────────────────────────────────────────────────
 export const authNotConfigured = () =>

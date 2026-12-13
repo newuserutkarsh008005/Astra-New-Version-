@@ -25,7 +25,7 @@ Responses that carry tokens send `Cache-Control: no-store`. Tokens never appear 
 4. **Logout** revokes the current session (`LOGOUT`). **Logout-all** revokes every session of the user (`LOGOUT_ALL`). **DELETE /auth/sessions/:id** revokes one own session (`SESSION_REVOKED`), 404 for any other id.
 5. **Expiry:** a session and all its refresh tokens stop working 30 days after sign-in.
 
-Revoke reasons stored in `sessions.revokeReason`: `LOGOUT`, `LOGOUT_ALL`, `USER_REVOKED`, `REFRESH_TOKEN_REUSE`.
+Revoke reasons stored in `sessions.revokeReason`: `LOGOUT`, `LOGOUT_ALL`, `USER_REVOKED`, `REFRESH_TOKEN_REUSE`, `ADMIN_SUSPENDED` (Phase 4: an admin suspended the user; every live session is revoked in the suspend transaction, and reactivation does not restore them).
 
 ## Not yet implemented
 

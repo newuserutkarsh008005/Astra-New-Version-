@@ -46,6 +46,15 @@ Error:
 | 500 | `INTERNAL_ERROR` | Anything unexpected (logged with the request id) |
 | 503 | `NOT_READY` / `SERVICE_UNAVAILABLE` | Dependency down |
 
+### Domain conflict codes (409)
+
+| code | Module | When |
+| --- | --- | --- |
+| `CHART_IN_USE` | customers | Deleting a birth chart that an upcoming booking (`PENDING_PAYMENT` or `CONFIRMED`, not yet ended) uses |
+| `CANNOT_MODERATE_SELF` | admin | An admin tried to suspend themselves |
+| `PROTECTED_ACCOUNT` | admin | The target is on `ADMIN_EMAILS` |
+| `INVALID_STATUS_TRANSITION` | admin | Suspending a user who is not `ACTIVE`, or reactivating one who is not `SUSPENDED`; `details.status` is the current status |
+
 ### Database-mapped codes (Phase 2, `src/database/errors.js`)
 
 Constraint violations are turned into domain errors instead of 500s. A module can map a specific constraint name to its own error first.
@@ -108,7 +117,7 @@ The 503 body never includes the database error.
 
 ## Validation, pagination and idempotency (from Phase 3)
 
-- **Validation.** Request bodies, params and queries are validated with zod schemas at the route edge. Unknown fields are stripped.
-- **Pagination.** Cursor-based: `?limit=20&cursor=<opaque>`, where `limit` is at most 100. The response carries `meta: { nextCursor }`.
+- **Validation.** Request bodies, params and queries are validated with zod schemas. Schemas are strict: an unknown field is rejected with 422 `VALIDATION_ERROR`, so a client cannot slip in fields such as an owner id or role.
+- **Pagination.** Cursor-based: `?limit=20&cursor=<opaque>`, where `limit` is at most 100. The response carries `meta: { nextCursor }`. Ordering is keyset on `(createdAt, id)` descending (newest first), so pages stay stable while rows are inserted. The cursor is base64url JSON `{ c: createdAt ISO string, i: id }` and is opaque to clients; a malformed cursor answers 400 `BAD_REQUEST`. `nextCursor` is `null` on the last page. First used by `GET /admin/users` (Phase 4).
 - **Idempotency.** State-changing payment and booking endpoints accept an `Idempotency-Key` header (Phase 5/6).
 - **Money and time.** Money is integer paise with an explicit `currency: "INR"`. Times are ISO 8601 UTC strings.

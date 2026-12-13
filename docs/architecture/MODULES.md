@@ -12,11 +12,11 @@ Only folders a phase needs are created (CLAUDE.md). The tree below is the target
 | --- | --- | --- | --- |
 | `auth` | Google sign-in, sessions, refresh tokens, stored Google tokens (encrypted) | 3 | ADR 0001: no passwords, no email verification or reset tokens. |
 | `users` | `User` identity, role (from env allow-lists, D-14), status, deletion (D-30) | 3 (deletion: 6) | One account per Google identity. |
-| `customers` | Customer profile, preferences, **birth charts** (D-15, several per customer) | 4 | Birth details are sensitive personal data. |
-| `astrologers` | The single owner-astrologer profile (bio, photo, languages) | 4 | ADR 0004: no onboarding, no verification, no listing of many astrologers. |
-| `services` | Consultation products and prices in paise (D-11) | 4 | |
-| `packs` | Consultation packs, purchased credits, credit ledger (D-16, OD-26) | 4/6 | Provisional: its own module, not part of `payments`. REQUIREMENTS §7 item 4 left this to Phase 2, and this is that decision. A pack payment is still a `payments` order. |
-| `availability` | Slot configuration (D-17), blocked dates and times, the booking window (D-18) | 4 | Not a per-astrologer weekly schedule (ADR 0004). |
+| `customers` | Customer profile, preferences, **birth charts** (D-15, several per customer) | 4 | Birth details are sensitive personal data. Phase 4 built birth charts; the customer's name, phone and time zone stay on `User` (`PATCH /users/me`), so there is no separate customer-profile table. |
+| `astrologers` | The single owner-astrologer profile (bio, photo, languages) | 4 | ADR 0004: no onboarding, no verification, no listing of many astrologers. Specializations go in the bio. The photo (`photoObjectId`) waits for `documents` (Phase 9). |
+| `services` | Consultation products and prices in paise (D-11) | 5 | Corrected on 2026-12-14 to match §15, which puts services in Phase 5. |
+| `packs` | Consultation packs, purchased credits, credit ledger (D-16, OD-26) | 5/6 | Corrected from 4/6 on 2026-12-14 to match §15. Provisional: its own module, not part of `payments`. REQUIREMENTS §7 item 4 left this to Phase 2, and this is that decision. A pack payment is still a `payments` order. |
+| `availability` | Slot configuration (D-17), blocked dates and times, the booking window (D-18) | 5 | Corrected on 2026-12-14 to match §15 (Phase 5: services, availability and booking). Not a per-astrologer weekly schedule (ADR 0004). |
 | `slots` | Slot instances, reservation and the 10-minute hold (D-20) | 5 | The slot uniqueness invariant lives in the DB. |
 | `bookings` | Booking lifecycle, the one-time reschedule (D-21), cancellation | 5 | Orchestrates slots + payments + packs inside one transaction. |
 | `payments` | Razorpay orders, verification, webhooks, reconciliation | 6 | Webhooks are idempotent. |
@@ -29,10 +29,10 @@ Only folders a phase needs are created (CLAUDE.md). The tree below is the target
 | `documents` | Object references, signed URLs, access checks | 9 | Supabase Storage (D-12). No files in Postgres. |
 | `notifications` | Email and in-app notifications, outbox consumers | 7 | Gmail API (D-13). |
 | `reviews` | Customer reviews and post-moderation (D-28) | 9 | New: not in ARCHITECTURE.md §4.1. |
-| `admin` | Admin operations across modules, audit log | 10 | Calls other modules' public APIs only. |
+| `admin` | Admin operations across modules, audit log | 4 (user list, suspend, reactivate), 10 (the rest) | Calls other modules' public APIs only. Owns `admin_actions`. User moderation is §15 Phase 4's "administrative moderation" task. |
 | `analytics` | Read-only business and operational reporting | 10 | Reads only. Never writes to other modules' tables. |
 
-Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
+Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13 and corrected on 2026-12-14 where this table disagreed with §15 (see `docs/requirements/PHASE-4-COMPLETION.md`).
 
 ### Dropped from ARCHITECTURE.md §4.1
 
@@ -72,6 +72,8 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13.
 9. **Dependency injection.** Dependencies (prisma, adapters, clock, logger) are passed as factory or function arguments, so tests can replace them. There is no DI container.
 
 Rules 1 and 3 are checked by `test/architecture/boundaries.test.js` (added in Phase 3, when `users` became the second module). Code outside `modules/` (for example `src/routes/`) also imports a module only through its `index.js`.
+
+**Lock pairing between `customers` and `bookings` (open for Phase 5).** Since Phase 4, deleting a birth chart takes `SELECT … FOR UPDATE` on the chart row and then refuses with 409 `CHART_IN_USE` if an upcoming booking (`PENDING_PAYMENT` or `CONFIRMED`, `endsAt` in the future) uses it. The booking that Phase 5 creates must, in the same transaction, take `FOR SHARE` (or a stronger lock) on the chart row it references. Otherwise a delete and a new booking can race. The foreign key `bookings.chartId` is `ON DELETE SET NULL` and the booking keeps `chartSnapshot`, so the database alone would not stop the delete; the lock pairing is what protects upcoming bookings.
 
 ## 3. Configuration by phase
 

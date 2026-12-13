@@ -1,6 +1,6 @@
 # Permission matrix
 
-Status: **Implemented and tested** for the routes that exist in Phase 3. Later phases add rows here *before* adding routes (authentication-security skill, workflow step 1).
+Status: **Implemented and tested** for the routes that exist up to Phase 4. Later phases add rows here *before* adding routes (authentication-security skill, workflow step 1).
 
 ## Roles
 
@@ -35,17 +35,30 @@ Status: **Implemented and tested** for the routes that exist in Phase 3. Later p
 | `DELETE /auth/sessions/:id` | access token | any | The caller's own session; another user's id → 404 | `api` |
 | `GET /users/me` | access token | any | The caller's own row | `api` |
 | `PATCH /users/me` | access token | any | The caller's own row; only `displayName`, `phone`, `timezone` (strict schema; role and email cannot be changed) | `api` |
+| `GET /customers/me/charts` | access token | `CUSTOMER` | The caller's own charts only | `api` |
+| `POST /customers/me/charts` | access token | `CUSTOMER` | Created for the caller; no owner field is accepted (strict schema) | `api` |
+| `GET`, `PATCH`, `DELETE /customers/me/charts/:chartId` | access token | `CUSTOMER` | Scoped by `customerId`; another customer's chart → 404. `DELETE` → 409 `CHART_IN_USE` while an upcoming booking uses the chart | `api` |
+| `GET /astrologer` | none | — | Public profile of the single allow-listed astrologer (display name, bio, languages, `updatedAt`; never email or user id). 404 when no astrologer is configured, the account is not `ACTIVE`, or no profile exists | `api` |
+| `GET /astrologer/profile`, `PUT /astrologer/profile` | access token | `ASTROLOGER` | The caller's own profile (upsert); no owner field accepted | `api` |
+| `GET /admin/users` | access token | `ADMIN` | All users; the admin view excludes birth details, phone numbers and provider ids | `api` |
+| `POST /admin/users/:userId/suspend` | access token | `ADMIN` | Any user except the caller (409 `CANNOT_MODERATE_SELF`) and allow-listed admins (409 `PROTECTED_ACCOUNT`). Revokes all the user's sessions. Writes `admin_actions` and `USER_SUSPENDED` in the same transaction | `api` |
+| `POST /admin/users/:userId/reactivate` | access token | `ADMIN` | A `SUSPENDED` user only. Old sessions stay revoked; the user signs in again. Writes `admin_actions` and `USER_REACTIVATED` | `api` |
 | `GET /health`, `GET /ready` | none | — | — | none (outside `/api/v1`) |
 
 Rate limits come from `RATE_LIMITS` in `src/core/middleware/rate-limit.js`. They are in-memory per process (ADR 0002: one web process), keyed by client IP (`TRUST_PROXY` decides which hop is the client). Over the limit: 429 `RATE_LIMITED` with `Retry-After` and `RateLimit-*` headers.
 
 Known limit: there is no per-account limit on the auth endpoints. Sign-in has no password or OTP to guess, and refresh tokens are 256-bit random values, so per-IP limiting is judged enough for Phase 3. Revisit if credential endpoints such as OTP are added.
 
+Notes on Phase 4 rows:
+- An admin is not a customer (roles come from the allow-lists), so admins cannot use the chart routes. Admin access to birth details is deliberately not built yet; it comes with bookings and will be audited.
+- `GET /admin/users` shows email addresses and names to admins. Listing is not written to the audit log; only moderation actions are. Revisit if admin listing must be audited.
+- Moderation changes take effect immediately: `requireAuth` reads the user's status on every request, so a suspended user gets 403 `ACCOUNT_DISABLED` even with a token minted before the suspension. The tokens are also dead because their sessions are revoked.
+
 ## Planned rows (later phases; to be confirmed when built)
 
 | Resource | Customer | Astrologer | Admin |
 |---|---|---|---|
-| Customer profile and birth details (Phase 4) | own only | customers with a booking assigned to them | read, audited |
+| Customer birth details: astrologer and admin access (Phase 5; the customer's own access is live since Phase 4) | own only | customers with a booking assigned to them | read, audited |
 | Bookings (Phase 5) | own only | assigned to them | all, audited |
 | Payments and refunds (Phase 6) | own only, read | none | all, audited |
 | Consultations, recordings, transcripts, AI insights (Phases 7–9) | own only, per consent | assigned to them | read, audited |

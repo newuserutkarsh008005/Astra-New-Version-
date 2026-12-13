@@ -6,7 +6,7 @@ Each row: `event`, `userId` (nullable; set to null if the user row is ever delet
 
 **Metadata never contains** tokens, authorization codes, OAuth state/nonce/binding values, email addresses or provider payloads; only ids and short reason codes.
 
-## Catalogue (Phase 3)
+## Catalogue (Phases 3–4)
 
 | Event | When | `userId` | `metadata` |
 |---|---|---|---|
@@ -19,15 +19,16 @@ Each row: `event`, `userId` (nullable; set to null if the user row is ever delet
 | `LOGOUT` | `POST /auth/logout` | yes | `{ sessionId }` |
 | `LOGOUT_ALL` | `POST /auth/logout-all` | yes | `{ sessions }` (count revoked) |
 | `SESSION_REVOKED` | `DELETE /auth/sessions/:id` | yes | `{ sessionId, current }` |
+| `USER_SUSPENDED` | An admin suspended the user (`POST /admin/users/:userId/suspend`) | the suspended user | `{ actorId, sessionsRevoked }` |
+| `USER_REACTIVATED` | An admin reactivated the user | the reactivated user | `{ actorId, sessionsRevoked: 0 }` |
 
-Audit rows that belong to a business action are written in the same transaction as the action (sign-in, refresh, reuse, logout, session revoke). Rows for rejected attempts are written on their own, since there is no action to join.
+Audit rows that belong to a business action are written in the same transaction as the action (sign-in, refresh, reuse, logout, session revoke, suspend, reactivate). Moderation also writes an `admin_actions` row (actor, action, target, before/after status, reason) in that transaction; the free-text reason lives only there, not in audit metadata. Rows for rejected attempts are written on their own, since there is no action to join.
 
 ## Planned
 
 | Event | Phase |
 |---|---|
-| `USER_SUSPENDED`, `USER_REACTIVATED` | 4 (admin user management) |
-| Admin access to customer birth details, transcripts, recordings or AI insights | 4, 7, 8 (`admin_actions`, `document_access_logs`) |
+| Admin access to customer birth details, transcripts, recordings or AI insights | 5, 7, 8 (`admin_actions`, `document_access_logs`) |
 | `GOOGLE_CALENDAR_CONNECTED`, `GOOGLE_CALENDAR_DISCONNECTED` | 7 |
 
 ## Retention

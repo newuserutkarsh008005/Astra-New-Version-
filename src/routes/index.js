@@ -4,6 +4,9 @@ import { rateLimit, RATE_LIMITS } from '../core/middleware/rate-limit.js';
 import { requireAuth } from '../core/middleware/require-auth.js';
 import { authRoutes, createAuthService } from '../modules/auth/index.js';
 import { rolesFor, userRoutes } from '../modules/users/index.js';
+import { createChartService, customerRoutes } from '../modules/customers/index.js';
+import { astrologerRoutes, createAstrologerService } from '../modules/astrologers/index.js';
+import { adminRoutes, createModerationService } from '../modules/admin/index.js';
 
 /** One limiter instance per name, so tests can build an app with fresh counters. */
 export function createLimiters({ now } = {}) {
@@ -34,5 +37,18 @@ export function apiV1Routes({ config, prisma, google = null, limiters = createLi
 
   router.use(authRoutes({ auth, authenticate, limiters }));
   router.use(userRoutes({ prisma, authenticate }));
+  router.use(customerRoutes({ charts: createChartService({ prisma, now }), authenticate }));
+  router.use(
+    astrologerRoutes({
+      astrologers: createAstrologerService({ prisma, astrologerEmails: config.auth.astrologerEmails }),
+      authenticate,
+    }),
+  );
+  router.use(
+    adminRoutes({
+      moderation: createModerationService({ prisma, adminEmails: config.auth.adminEmails, now }),
+      authenticate,
+    }),
+  );
   return router;
 }
