@@ -12,6 +12,8 @@ import { changeUserStatusTx, listUsersForAdmin } from '../users/index.js';
 export const ADMIN_ACTIONS = Object.freeze({
   USER_SUSPENDED: 'USER_SUSPENDED',
   USER_REACTIVATED: 'USER_REACTIVATED',
+  REVIEW_HIDDEN: 'REVIEW_HIDDEN',
+  REVIEW_UNHIDDEN: 'REVIEW_UNHIDDEN',
 });
 
 export const userIdParams = z.object({ userId: z.uuid() }).strict();

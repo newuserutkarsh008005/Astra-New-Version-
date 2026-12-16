@@ -239,10 +239,10 @@ describe('bookings API', needsDb, () => {
     });
     const run1 = await app.post(MAINTENANCE_PATH).set(MAINTENANCE_HEADER, secret);
     assert.equal(run1.status, 202);
-    const { consultations: _c1, intelligence: _i1, ...sweep1 } = run1.body.data;
+    const { consultations: _c1, intelligence: _i1, notifications: _n1, ...sweep1 } = run1.body.data;
     assert.deepEqual(sweep1, { expiredHolds: 1, expiredProposals: 0, slotsEnded: 0 });
     const run2 = await app.post(MAINTENANCE_PATH).set(MAINTENANCE_HEADER, secret);
-    const { consultations: _c2, intelligence: _i2, ...sweep2 } = run2.body.data;
+    const { consultations: _c2, intelligence: _i2, notifications: _n2, ...sweep2 } = run2.body.data;
     assert.deepEqual(sweep2, { expiredHolds: 0, expiredProposals: 0, slotsEnded: 0 });
   });
 });

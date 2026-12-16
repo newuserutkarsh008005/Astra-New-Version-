@@ -15,6 +15,9 @@ import { createIntelligenceService } from './modules/intelligence/index.js';
 import { createGeminiClient } from './integrations/gemini/client.js';
 import { createGoogleCalendar } from './integrations/google/calendar.js';
 import { createRazorpayClient } from './integrations/razorpay/client.js';
+import { createSupabaseStorage } from './integrations/storage/supabase.js';
+import { createReportService } from './modules/reports/index.js';
+import { createNotificationService } from './modules/notifications/index.js';
 
 export const JSON_BODY_LIMIT = '100kb';
 
@@ -30,7 +33,7 @@ export const JSON_BODY_LIMIT = '100kb';
  * @param {any} [deps.razorpay]  Razorpay adapter override (tests); defaults to the real client when configured
  * @param {(app: import('express').Express) => void} [deps.extraRoutes]  test hook, mounted before 404
  */
-export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, razorpay, calendar, extraRoutes }) {
+export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, razorpay, calendar, storage, mailer = null, extraRoutes }) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -71,6 +74,11 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   const consultations = prisma ? createConsultationService({ prisma, config, calendar: meet, now, logger }) : null;
   const ai = config.gemini?.apiKey ? createGeminiClient(config.gemini) : null;
   const intelligence = prisma ? createIntelligenceService({ prisma, ai, now, logger }) : null;
+  const objectStore = storage !== undefined ? storage : config.supabase?.url && config.supabase?.serviceRoleKey
+    ? createSupabaseStorage({ url: config.supabase.url, serviceRoleKey: config.supabase.serviceRoleKey })
+    : null;
+  const reports = prisma ? createReportService({ prisma, storage: objectStore, now, logger }) : null;
+  const notifications = prisma ? createNotificationService({ prisma, mailer, now, logger }) : null;
   // Raw body for signature verification: must come before express.json().
   app.use(paymentWebhookRoutes({ payments, limiter: limiters.webhook }));
 
@@ -80,10 +88,11 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   if (bookings) {
     const tasks = [async () => ({ consultations: await consultations.runMaintenance() })];
     tasks.push(async () => ({ intelligence: await intelligence.runMaintenance() }));
+    tasks.push(async () => ({ notifications: await notifications.runMaintenance() }));
     if (payments) tasks.push(async () => ({ payments: await payments.runMaintenance() }));
     app.use(maintenanceRoutes({ secret: config.maintenanceCronSecret, bookings, tasks, limiter: limiters.maintenance }));
   }
-  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, consultations, intelligence, limiters, now }));
+  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, consultations, intelligence, reports, notifications, limiters, now }));
   extraRoutes?.(app);
 
   app.use(notFoundHandler());

@@ -250,6 +250,15 @@ AI summaries are generated after a session ends, but only with AI_PROCESSING con
 
 `processing.status`: QUEUED, RUNNING, WAITING_QUOTA, SUCCEEDED, FAILED, SKIPPED_NO_CONSENT. Insight `type`: KEY_POINT, RECOMMENDATION, FOLLOW_UP.
 
+## 8b. Reports, notifications, reviews, analytics (Phase 9)
+
+- Astrologer: `POST /consultations/:id/reports` (new draft version), `PATCH /reports/:id`, `POST /reports/:id/approve`, `POST /reports/:id/release` (503 when storage is not configured)
+- `GET /consultations/:id/reports` (a customer sees only RELEASED reports), `GET /reports/:id/download` returns `{url, expiresInSeconds: 300}`
+- `GET /me/notifications`, `POST /me/notifications/:id/read`
+- `GET /reviews` (public), `POST /bookings/:id/review` `{rating 1-5, comment?}`, `POST /reviews/:id/report`
+- `GET /admin/reviews/reported`, `POST /admin/reviews/:id/hide|unhide` `{reason}`
+- `GET /admin/analytics/overview?from=&to=`
+
 ## 9. Admin users (AD)
 
 | Method | Path | Body | Notes |

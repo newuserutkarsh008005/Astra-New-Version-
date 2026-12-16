@@ -12,6 +12,10 @@ import { bookingRoutes, createBookingService, occupancy } from '../modules/booki
 import { paymentRoutes } from '../modules/payments/index.js';
 import { consultationRoutes, createConsultationService } from '../modules/consultations/index.js';
 import { createIntelligenceService, intelligenceRoutes } from '../modules/intelligence/index.js';
+import { createReportService, reportRoutes } from '../modules/reports/index.js';
+import { createNotificationService, notificationRoutes } from '../modules/notifications/index.js';
+import { createReviewService, reviewRoutes } from '../modules/reviews/index.js';
+import { analyticsRoutes, createAnalyticsService } from '../modules/analytics/index.js';
 
 /** One limiter instance per name, so tests can build an app with fresh counters. */
 export function createLimiters({ now } = {}) {
@@ -36,7 +40,7 @@ export function createLimiters({ now } = {}) {
  * @param {ReturnType<typeof createLimiters>} [deps.limiters]
  * @param {() => number} [deps.now]
  */
-export function apiV1Routes({ config, prisma, google = null, bookings, payments = null, consultations = null, intelligence = null, limiters = createLimiters(), now = Date.now } = {}) {
+export function apiV1Routes({ config, prisma, google = null, bookings, payments = null, consultations = null, intelligence = null, reports = null, notifications = null, limiters = createLimiters(), now = Date.now } = {}) {
   const router = Router();
   if (!prisma) return router;
   const bookingService = bookings ?? createBookingService({ prisma, now });
@@ -71,5 +75,9 @@ export function apiV1Routes({ config, prisma, google = null, bookings, payments 
     }),
   );
   router.use(intelligenceRoutes({ intelligence: intelligence ?? createIntelligenceService({ prisma, now }), authenticate }));
+  router.use(reportRoutes({ reports: reports ?? createReportService({ prisma, now }), authenticate }));
+  router.use(notificationRoutes({ notifications: notifications ?? createNotificationService({ prisma, now }), authenticate }));
+  router.use(reviewRoutes({ reviews: createReviewService({ prisma, now }), authenticate }));
+  router.use(analyticsRoutes({ analytics: createAnalyticsService({ prisma }), authenticate }));
   return router;
 }
