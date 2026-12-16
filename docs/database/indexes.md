@@ -42,6 +42,20 @@ Rule: an index is added only together with the query that needs it, and an index
 | `booking_no_overlap` (GiST exclusion) | Enforces one active booking per time range; also serves overlap probes (`&&`) |
 | `booking_status_history(bookingId, createdAt)` | Timeline of one booking |
 
+### Phase 5 query notes
+
+Phase 5 wrote the booking queries; it added no index and no migration. How each query maps onto the indexes above:
+
+| Query (src/modules/bookings) | Index used |
+|---|---|
+| Hold sweep: `status = 'PENDING_PAYMENT' AND "holdExpiresAt" <= now` | `bookings(status, holdExpiresAt)` |
+| Proposal sweep: `status = 'CONFIRMED' AND "proposalExpiresAt" <= now` | `bookings(status, holdExpiresAt)` on its leading column only; at about 3 sessions a day the `CONFIRMED` set is a handful of rows. Add `(status, proposalExpiresAt)` in Phase 10 if `EXPLAIN` shows a need. |
+| Active-hold check on reserve: `"customerId" = $1 AND status = 'PENDING_PAYMENT'` | `bookings(customerId, startsAt DESC)` on its leading column |
+| Customer list: `"customerId" = $1 [AND status = $2] ORDER BY "startsAt" DESC, id DESC` with a keyset cursor | `bookings(customerId, startsAt DESC)` |
+| Astrologer and admin lists: `[status = $1] ORDER BY "startsAt" DESC, id DESC` with a keyset cursor | `bookings(startsAt)` (scanned backwards) |
+| Occupancy for slot listing: active bookings whose `startsAt` or `proposedStartsAt` falls in the window | `bookings(startsAt)` for the first arm; the proposed arm is a small filter |
+| Overlap on insert and reschedule | `booking_no_overlap` |
+
 ## Payments, refunds, credits (owner: payments, refunds, packs)
 
 | Index | Query |

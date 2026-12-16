@@ -60,4 +60,5 @@ export const RATE_LIMITS = Object.freeze({
   authStart: { limit: 20, windowMs: 60_000 },
   authCallback: { limit: 10, windowMs: 60_000 },
   authRefresh: { limit: 30, windowMs: 60_000 },
+  maintenance: { limit: 10, windowMs: 60_000 },
 });

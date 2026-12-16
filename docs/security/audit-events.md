@@ -6,7 +6,7 @@ Each row: `event`, `userId` (nullable; set to null if the user row is ever delet
 
 **Metadata never contains** tokens, authorization codes, OAuth state/nonce/binding values, email addresses or provider payloads; only ids and short reason codes.
 
-## Catalogue (Phases 3–4)
+## Catalogue (Phases 3–5)
 
 | Event | When | `userId` | `metadata` |
 |---|---|---|---|
@@ -21,14 +21,16 @@ Each row: `event`, `userId` (nullable; set to null if the user row is ever delet
 | `SESSION_REVOKED` | `DELETE /auth/sessions/:id` | yes | `{ sessionId, current }` |
 | `USER_SUSPENDED` | An admin suspended the user (`POST /admin/users/:userId/suspend`) | the suspended user | `{ actorId, sessionsRevoked }` |
 | `USER_REACTIVATED` | An admin reactivated the user | the reactivated user | `{ actorId, sessionsRevoked: 0 }` |
+| `CONFIG_CHANGED` | An admin created a new booking configuration version (`POST /admin/config`) | the admin | `{ version, fields }` (names of the fields in the patch, not their values) |
+| `ADMIN_BOOKING_ACCESS` | An admin listed bookings, viewed one booking (which includes the customer's chart snapshot) or cancelled one | the admin | `{ action: 'LIST', count }`, `{ action: 'VIEW', bookingId }` or `{ action: 'CANCEL', bookingId }` |
 
-Audit rows that belong to a business action are written in the same transaction as the action (sign-in, refresh, reuse, logout, session revoke, suspend, reactivate). Moderation also writes an `admin_actions` row (actor, action, target, before/after status, reason) in that transaction; the free-text reason lives only there, not in audit metadata. Rows for rejected attempts are written on their own, since there is no action to join.
+Audit rows that belong to a business action are written in the same transaction as the action (sign-in, refresh, reuse, logout, session revoke, suspend, reactivate, configuration change, admin booking cancellation). Admin booking reads write their row right after the read; a failed audit write fails the request. Moderation, configuration changes and admin booking cancellations also write an `admin_actions` row (actor, action, target, before/after status, reason) in that transaction; the free-text reason lives only there, not in audit metadata. Rows for rejected attempts are written on their own, since there is no action to join.
 
 ## Planned
 
 | Event | Phase |
 |---|---|
-| Admin access to customer birth details, transcripts, recordings or AI insights | 5, 7, 8 (`admin_actions`, `document_access_logs`) |
+| Admin access to transcripts, recordings or AI insights (birth-details access through bookings is live as `ADMIN_BOOKING_ACCESS`) | 7, 8 (`admin_actions`, `document_access_logs`) |
 | `GOOGLE_CALENDAR_CONNECTED`, `GOOGLE_CALENDAR_DISCONNECTED` | 7 |
 
 ## Retention

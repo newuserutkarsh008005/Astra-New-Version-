@@ -7,6 +7,8 @@ import { rolesFor, userRoutes } from '../modules/users/index.js';
 import { createChartService, customerRoutes } from '../modules/customers/index.js';
 import { astrologerRoutes, createAstrologerService } from '../modules/astrologers/index.js';
 import { adminRoutes, createModerationService } from '../modules/admin/index.js';
+import { availabilityRoutes, createAvailabilityService } from '../modules/availability/index.js';
+import { bookingRoutes, createBookingService, occupancy } from '../modules/bookings/index.js';
 
 /** One limiter instance per name, so tests can build an app with fresh counters. */
 export function createLimiters({ now } = {}) {
@@ -16,6 +18,7 @@ export function createLimiters({ now } = {}) {
     authStart: make('authStart'),
     authCallback: make('authCallback'),
     authRefresh: make('authRefresh'),
+    maintenance: make('maintenance'),
   };
 }
 
@@ -24,12 +27,14 @@ export function createLimiters({ now } = {}) {
  * @param {any} [deps.config]
  * @param {any} [deps.prisma]   modules that need the database are mounted only when it is given
  * @param {any} [deps.google]   Google OAuth adapter, or null when Google is not configured
+ * @param {ReturnType<typeof createBookingService>} [deps.bookings]  shared with the maintenance route
  * @param {ReturnType<typeof createLimiters>} [deps.limiters]
  * @param {() => number} [deps.now]
  */
-export function apiV1Routes({ config, prisma, google = null, limiters = createLimiters(), now = Date.now } = {}) {
+export function apiV1Routes({ config, prisma, google = null, bookings, limiters = createLimiters(), now = Date.now } = {}) {
   const router = Router();
   if (!prisma) return router;
+  const bookingService = bookings ?? createBookingService({ prisma, now });
 
   const roles = rolesFor(config);
   const authenticate = requireAuth({ config, prisma, rolesFor: roles, now });
@@ -50,5 +55,7 @@ export function apiV1Routes({ config, prisma, google = null, limiters = createLi
       authenticate,
     }),
   );
+  router.use(availabilityRoutes({ availability: createAvailabilityService({ prisma, occupancy, now }), authenticate }));
+  router.use(bookingRoutes({ bookings: bookingService, authenticate }));
   return router;
 }

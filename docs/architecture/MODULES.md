@@ -14,11 +14,11 @@ Only folders a phase needs are created (CLAUDE.md). The tree below is the target
 | `users` | `User` identity, role (from env allow-lists, D-14), status, deletion (D-30) | 3 (deletion: 6) | One account per Google identity. |
 | `customers` | Customer profile, preferences, **birth charts** (D-15, several per customer) | 4 | Birth details are sensitive personal data. Phase 4 built birth charts; the customer's name, phone and time zone stay on `User` (`PATCH /users/me`), so there is no separate customer-profile table. |
 | `astrologers` | The single owner-astrologer profile (bio, photo, languages) | 4 | ADR 0004: no onboarding, no verification, no listing of many astrologers. Specializations go in the bio. The photo (`photoObjectId`) waits for `documents` (Phase 9). |
-| `services` | Consultation products and prices in paise (D-11) | 5 | Corrected on 2026-12-14 to match §15, which puts services in Phase 5. |
+| `services` | Consultation products and prices in paise (D-11) | 5 (N/A) | Corrected on 2026-12-14 to match §15, which puts services in Phase 5. **Not built in Phase 5:** there is one consultation product, priced by `AdminConfig.sessionPricePaise` (no default; ADR 0009), so a catalog module would hold nothing. Revisit if more products are added. |
 | `packs` | Consultation packs, purchased credits, credit ledger (D-16, OD-26) | 5/6 | Corrected from 4/6 on 2026-12-14 to match §15. Provisional: its own module, not part of `payments`. REQUIREMENTS §7 item 4 left this to Phase 2, and this is that decision. A pack payment is still a `payments` order. |
-| `availability` | Slot configuration (D-17), blocked dates and times, the booking window (D-18) | 5 | Corrected on 2026-12-14 to match §15 (Phase 5: services, availability and booking). Not a per-astrologer weekly schedule (ADR 0004). |
-| `slots` | Slot instances, reservation and the 10-minute hold (D-20) | 5 | The slot uniqueness invariant lives in the DB. |
-| `bookings` | Booking lifecycle, the one-time reschedule (D-21), cancellation | 5 | Orchestrates slots + payments + packs inside one transaction. |
+| `availability` | Slot configuration (D-17), blocked dates and times, the booking window (D-18) | 5 | Corrected on 2026-12-14 to match §15 (Phase 5: services, availability and booking). Not a per-astrologer weekly schedule (ADR 0004). **Built in Phase 5:** versioned `AdminConfig`, `AvailabilityBlock`, slot listing. Booking occupancy is injected by the composition root so `availability` never imports `bookings` (ADR 0009). |
+| `slots` | — | — | **Not created.** Slots are computed (ADR 0005): the hold is a `PENDING_PAYMENT` booking with `holdExpiresAt`, owned by `bookings`. The no-overlap invariant is the `booking_no_overlap` exclusion constraint. |
+| `bookings` | Booking lifecycle, the one-time reschedule (D-21), cancellation | 5 | **Built in Phase 5:** reserve (10-minute hold), abandon, customer cancel and one free reschedule, astrologer cancel and reschedule proposal, admin list/view/cancel, expiry sweep, `/internal/maintenance/run`. Every write runs under the `BOOKING_SCHEDULE` advisory lock with sweep-on-write (ADR 0009). Payments (Phase 6) and packs (OD-26) join later. |
 | `payments` | Razorpay orders, verification, webhooks, reconciliation | 6 | Webhooks are idempotent. |
 | `refunds` | Refund lifecycle, tiers (D-07), admin override (D-22) | 6 | Formula C-1 is provisional. |
 | `consultations` | Consultation lifecycle, consent, no-show and dispute reports (D-27), **transcript-segment intake** from the browser | 7 | Replaces the dropped `recordings` and `transcription` modules (ADR 0003). Transcript text is short-lived (C-4). |
@@ -52,7 +52,7 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13 and corr
 | `src/core/` | Errors, middleware (`require-auth`, `require-role`, `rate-limit`), HTTP response and validation helpers, security primitives (`security/jwt.js`, `security/crypto.js`). No business rules. |
 | `src/database/` | Connection pool, the Prisma client (`prisma.js`) and the DB-error-to-domain-error mapping (`errors.js`) and advisory-lock helpers (`locks.js`). Owns no tables: each Prisma model's owning module is in [docs/database/DATA-DICTIONARY.md](../database/DATA-DICTIONARY.md). |
 | `src/integrations/` | Provider adapters: `google`, `razorpay`, `ai` (Gemini), `storage` (Supabase), `email` (Gmail) |
-| `src/jobs/` | pg-boss setup, queue names, schedules (from Phase 5) |
+| `src/jobs/` | pg-boss setup, queue names, schedules (Phase 7; not created in Phase 5: expiry runs as sweep-on-write plus `POST /internal/maintenance/run`, ADR 0009) |
 | `src/routes/` | Mounting of module routers under `/api/v1` |
 
 ## 2. Dependency rules
@@ -73,7 +73,7 @@ Phase numbers are ARCHITECTURE.md §15 phases, as planned on 2026-12-13 and corr
 
 Rules 1 and 3 are checked by `test/architecture/boundaries.test.js` (added in Phase 3, when `users` became the second module). Code outside `modules/` (for example `src/routes/`) also imports a module only through its `index.js`.
 
-**Lock pairing between `customers` and `bookings` (open for Phase 5).** Since Phase 4, deleting a birth chart takes `SELECT … FOR UPDATE` on the chart row and then refuses with 409 `CHART_IN_USE` if an upcoming booking (`PENDING_PAYMENT` or `CONFIRMED`, `endsAt` in the future) uses it. The booking that Phase 5 creates must, in the same transaction, take `FOR SHARE` (or a stronger lock) on the chart row it references. Otherwise a delete and a new booking can race. The foreign key `bookings.chartId` is `ON DELETE SET NULL` and the booking keeps `chartSnapshot`, so the database alone would not stop the delete; the lock pairing is what protects upcoming bookings.
+**Lock pairing between `customers` and `bookings` (resolved in Phase 5: reserve takes `FOR SHARE` on the chart row inside its transaction).** Since Phase 4, deleting a birth chart takes `SELECT … FOR UPDATE` on the chart row and then refuses with 409 `CHART_IN_USE` if an upcoming booking (`PENDING_PAYMENT` or `CONFIRMED`, `endsAt` in the future) uses it. The booking that Phase 5 creates must, in the same transaction, take `FOR SHARE` (or a stronger lock) on the chart row it references. Otherwise a delete and a new booking can race. The foreign key `bookings.chartId` is `ON DELETE SET NULL` and the booking keeps `chartSnapshot`, so the database alone would not stop the delete; the lock pairing is what protects upcoming bookings.
 
 ## 3. Configuration by phase
 
@@ -86,7 +86,7 @@ Rules 1 and 3 are checked by `test/architecture/boundaries.test.js` (added in Ph
 | `DIRECT_URL` | Phase 2 | Used by migrations. |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `TOKEN_ENCRYPTION_KEY`, `ADMIN_EMAILS`, `ASTROLOGER_EMAILS`, `GOOGLE_*` | Phase 3 | Format-checked now when present. |
 | `RAZORPAY_*` | Phase 6 | |
-| `MAINTENANCE_CRON_SECRET` | Phase 5 | External cron (ADR 0002). |
+| `MAINTENANCE_CRON_SECRET` | Phase 5 | Required in production (32+ chars); optional elsewhere, where the maintenance route answers 404 when it is unset. External cron (ADR 0002). |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Phase 8 | |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Phase 9 | |
 | `SENTRY_DSN`, `APP_BASE_URL` | Optional | |

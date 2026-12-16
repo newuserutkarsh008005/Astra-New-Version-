@@ -54,6 +54,26 @@ Error:
 | `CANNOT_MODERATE_SELF` | admin | An admin tried to suspend themselves |
 | `PROTECTED_ACCOUNT` | admin | The target is on `ADMIN_EMAILS` |
 | `INVALID_STATUS_TRANSITION` | admin | Suspending a user who is not `ACTIVE`, or reactivating one who is not `SUSPENDED`; `details.status` is the current status |
+| `INVALID_STATUS_TRANSITION` | bookings | The booking state machine (`src/modules/bookings/policy.js`) does not allow the change; `details: { from, to }` |
+| `SLOT_UNAVAILABLE` | availability, bookings | The slot is blocked, held or booked (checked under the schedule lock; the exclusion constraint is the backstop) |
+| `SLOT_HAS_BOOKINGS` | availability | Blocking a day or slot that a booking or live hold occupies |
+| `ACTIVE_HOLD_EXISTS` | bookings | The customer already has an unexpired `PENDING_PAYMENT` hold; `details.bookingId` names it |
+| `NOT_RESCHEDULABLE` | bookings | Rescheduling or proposing for a booking that is not `CONFIRMED` |
+| `PROPOSAL_PENDING` | bookings | Customer reschedule while an astrologer proposal is open, or a second proposal |
+| `RESCHEDULE_LIMIT_REACHED` | bookings | The customer has already used their one free reschedule (D-21) |
+| `SAME_SLOT` | bookings | The new time equals the current one |
+| `NO_OPEN_PROPOSAL` | bookings | Accepting or declining when there is no open proposal |
+| `CONCURRENT_UPDATE` | bookings | A guarded update found the booking changed since it was read; reload and retry (409 here, unlike the database-mapped 503 below) |
+
+### Other Phase 5 codes
+
+| HTTP | code | When |
+| --- | --- | --- |
+| 400 | `BAD_REQUEST` | Malformed booking-list cursor |
+| 422 | `OUTSIDE_BOOKING_WINDOW` | The slot is before `windowStartDays`, after `windowEndDays` or in the past; `details: { from, to, timezone }` |
+| 422 | `RESCHEDULE_TOO_LATE` | Customer reschedule or astrologer proposal less than `rescheduleMinHours` (24 h) before the start |
+| 422 | `VALIDATION_ERROR` | Also used for rule checks on configuration (slot end after start, no overlapping slots, `windowEndDays` after `windowStartDays`, distinct refund tiers with a `minHours: 0` tier) and for a `startsAt` that is not a configured slot start |
+| 503 | `CONFIG_MISSING` | No configuration version exists yet (the session price has no default) |
 
 ### Database-mapped codes (Phase 2, `src/database/errors.js`)
 
@@ -82,7 +102,7 @@ Constraint violations are turned into domain errors instead of 500s. A module ca
 | 503 | `AUTH_NOT_CONFIGURED` | Google client id or secret not set |
 | 503 | `GOOGLE_UNAVAILABLE` | Google timed out or failed |
 
-Later phases add domain codes, for example `PAYMENT_SIGNATURE_INVALID`, and list them here.
+Later phases add domain codes, for example `PAYMENT_SIGNATURE_INVALID` (Phase 6), and list them here.
 
 Throw `AppError` (`src/core/errors/app-error.js`) for expected failures. Anything else becomes a 500.
 
@@ -101,8 +121,8 @@ Throw `AppError` (`src/core/errors/app-error.js`) for expected failures. Anythin
 5. cors (allow-list from `FRONTEND_ORIGIN`)
 6. *(Phase 6)* raw-body parser for the Razorpay webhook route only, before JSON parsing
 7. `express.json` with a 100 kB limit
-8. rate limiting (Phase 3, in-memory fixed window per IP, `src/core/middleware/rate-limit.js`): `api` 300/min on all of `/api/v1`; `authStart` 20/min, `authCallback` 10/min, `authRefresh` 30/min. Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Counters are per process, which is enough for one free-tier instance.
-9. routes: `/health`, `/ready`, `/api/v1`
+8. rate limiting (Phase 3, in-memory fixed window per IP, `src/core/middleware/rate-limit.js`): `api` 300/min on all of `/api/v1`; `authStart` 20/min, `authCallback` 10/min, `authRefresh` 30/min; `maintenance` 10/min on `/internal/maintenance/run` (Phase 5). Responses carry `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`. Counters are per process, which is enough for one free-tier instance.
+9. routes: `/health`, `/ready`, `/internal/maintenance/run` (Phase 5; secret header, 404 when `MAINTENANCE_CRON_SECRET` is unset), `/api/v1`
 10. 404 handler
 11. error handler
 
@@ -118,6 +138,6 @@ The 503 body never includes the database error.
 ## Validation, pagination and idempotency (from Phase 3)
 
 - **Validation.** Request bodies, params and queries are validated with zod schemas. Schemas are strict: an unknown field is rejected with 422 `VALIDATION_ERROR`, so a client cannot slip in fields such as an owner id or role.
-- **Pagination.** Cursor-based: `?limit=20&cursor=<opaque>`, where `limit` is at most 100. The response carries `meta: { nextCursor }`. Ordering is keyset on `(createdAt, id)` descending (newest first), so pages stay stable while rows are inserted. The cursor is base64url JSON `{ c: createdAt ISO string, i: id }` and is opaque to clients; a malformed cursor answers 400 `BAD_REQUEST`. `nextCursor` is `null` on the last page. First used by `GET /admin/users` (Phase 4).
-- **Idempotency.** State-changing payment and booking endpoints accept an `Idempotency-Key` header (Phase 5/6).
+- **Pagination.** Cursor-based: `?limit=20&cursor=<opaque>`, where `limit` is at most 100. The response carries `meta: { nextCursor }`. Ordering is keyset on `(createdAt, id)` descending (newest first), so pages stay stable while rows are inserted. The cursor is base64url JSON `{ c: createdAt ISO string, i: id }` and is opaque to clients; a malformed cursor answers 400 `BAD_REQUEST`. `nextCursor` is `null` on the last page. First used by `GET /admin/users` (Phase 4). Booking lists (`GET /bookings`, `/astrologer/bookings`, `/admin/bookings`, Phase 5) use the same shape but order by `(startsAt, id)` descending, with the cursor `{ s: startsAt, i: id }`, and accept an optional `status` filter.
+- **Idempotency.** `Idempotency-Key` support is deferred to Phase 6, where it matters for payment creation. Phase 5 booking writes are safe to repeat without it: a customer can hold only one active reservation (a retried `POST /bookings` answers 409 `ACTIVE_HOLD_EXISTS` with the existing `bookingId`), abandoning an expired hold is a no-op, and every status change is a guarded update that refuses a second application.
 - **Money and time.** Money is integer paise with an explicit `currency: "INR"`. Times are ISO 8601 UTC strings.

@@ -16,6 +16,7 @@ const productionReady = {
   GOOGLE_CLIENT_SECRET: 'test-client-secret',
   GOOGLE_OAUTH_REDIRECT_URI: 'https://app.example.com/auth/callback',
   ADMIN_EMAILS: 'owner@example.com',
+  MAINTENANCE_CRON_SECRET: 'test-maintenance-secret-not-real-0000',
 };
 
 const issueKeys = (fn) => {
@@ -129,9 +130,9 @@ describe('loadConfig', () => {
     assert.deepEqual(keys, ['ASTROLOGER_EMAILS']);
   });
 
-  it('requires Google keys and an admin email in production', () => {
+  it('requires Google keys, an admin email and the maintenance secret in production', () => {
     const keys = issueKeys(() => loadConfig({ ...minimal, NODE_ENV: 'production' }));
-    assert.deepEqual(keys, ['ADMIN_EMAILS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI']);
+    assert.deepEqual(keys, ['ADMIN_EMAILS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'MAINTENANCE_CRON_SECRET']);
     const config = loadConfig(productionReady);
     assert.equal(config.auth.googleConfigured, true);
     assert.deepEqual(config.auth.adminEmails, ['owner@example.com']);

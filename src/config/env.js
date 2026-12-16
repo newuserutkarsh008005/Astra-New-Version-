@@ -127,6 +127,8 @@ export function loadConfig(source = process.env) {
       if (!env[key]) issues.push({ key, message: 'is required in production' });
     }
     if (env.ADMIN_EMAILS.length === 0) issues.push({ key: 'ADMIN_EMAILS', message: 'is required in production' });
+    // Phase 5: the external cron (ADR 0002) needs the maintenance trigger.
+    if (!env.MAINTENANCE_CRON_SECRET) issues.push({ key: 'MAINTENANCE_CRON_SECRET', message: 'is required in production' });
   }
   if (issues.length > 0) throw new EnvValidationError(issues);
 

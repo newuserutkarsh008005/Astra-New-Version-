@@ -2,7 +2,7 @@
 
 `ARCHITECTURE.md` is the authoritative architecture, decision and roadmap reference. Read the relevant sections before any change. These rules are permanent; the details live there, not here.
 
-**Current phase:** Phase 5 — Services, availability and booking (Phase 0 complete 2026-12-13, see docs/requirements/PHASE-0-COMPLETION.md; Phase 1 complete 2026-12-13, see docs/requirements/PHASE-1-COMPLETION.md; Phase 2 complete 2026-12-14, see docs/requirements/PHASE-2-COMPLETION.md; Phase 3 complete 2026-12-14, see docs/requirements/PHASE-3-COMPLETION.md; Phase 4 complete 2026-12-14, see docs/requirements/PHASE-4-COMPLETION.md). Update this line only when a phase's acceptance criteria (ARCHITECTURE.md §15) are met and recorded.
+**Current phase:** Phase 6 — Payments, refunds and financial integrity (Phase 0 complete 2026-12-13, see docs/requirements/PHASE-0-COMPLETION.md; Phase 1 complete 2026-12-13, see docs/requirements/PHASE-1-COMPLETION.md; Phase 2 complete 2026-12-14, see docs/requirements/PHASE-2-COMPLETION.md; Phase 3 complete 2026-12-14, see docs/requirements/PHASE-3-COMPLETION.md; Phase 4 complete 2026-12-14, see docs/requirements/PHASE-4-COMPLETION.md; Phase 5 complete 2026-12-14, see docs/requirements/PHASE-5-COMPLETION.md). Update this line only when a phase's acceptance criteria (ARCHITECTURE.md §15) are met and recorded.
 
 ## Scope
 - Backend only. Never implement frontend, UI, mobile or frontend deployment work.

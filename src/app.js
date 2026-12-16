@@ -8,6 +8,7 @@ import { requestId } from './core/middleware/request-id.js';
 import { errorHandler, notFoundHandler } from './core/middleware/error-handler.js';
 import { healthRoutes } from './routes/health.js';
 import { apiV1Routes, createLimiters } from './routes/index.js';
+import { createBookingService, maintenanceRoutes } from './modules/bookings/index.js';
 
 export const JSON_BODY_LIMIT = '100kb';
 
@@ -57,7 +58,11 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use(healthRoutes({ db, logger }));
-  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, limiters, now }));
+  const bookings = prisma ? createBookingService({ prisma, now }) : null;
+  if (bookings) {
+    app.use(maintenanceRoutes({ secret: config.maintenanceCronSecret, bookings, limiter: limiters.maintenance }));
+  }
+  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, limiters, now }));
   extraRoutes?.(app);
 
   app.use(notFoundHandler());
