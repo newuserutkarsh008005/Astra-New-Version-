@@ -38,7 +38,9 @@ export function classifyDbError(err) {
 
   if (isPrismaError(err)) {
     const cause = err.meta?.driverAdapterError?.cause ?? {};
-    const sqlState = cause.originalCode ?? cause.code ?? PRISMA_CODE_TO_SQLSTATE[err.code];
+    const raw = cause.originalCode ?? cause.code ?? PRISMA_CODE_TO_SQLSTATE[err.code];
+    // PostgreSQL 18 reports ON DELETE RESTRICT as restrict_violation (23001); treat it as an FK violation.
+    const sqlState = raw === '23001' ? SQLSTATE.FOREIGN_KEY_VIOLATION : raw;
     const constraint =
       cause.constraint?.index ??
       (Array.isArray(err.meta?.target) ? undefined : err.meta?.target) ??

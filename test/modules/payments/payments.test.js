@@ -131,7 +131,7 @@ describe('payments API', needsDb, () => {
     const { booking, order } = await checkout(app);
     const pay = fake.capture(order.orderId, { amount: 150000, currency: 'INR' });
     const results = await Promise.all(Array.from({ length: 100 }, () => webhook(app, capturedEvent(pay), { eventId: 'evt_dup_1' })));
-    assert.ok(results.every((r) => r.status === 200));
+    assert.ok(results.every((r) => r.status === 200), JSON.stringify(results.filter((r) => r.status !== 200).slice(0, 2).map((r) => [r.status, r.body])));
     assert.equal(results.filter((r) => r.body.data.duplicate === false).length, 1);
     assert.equal(await prisma.webhookEvent.count(), 1);
     const hist = await prisma.bookingStatusHistory.findMany({ where: { bookingId: booking.id, toStatus: 'CONFIRMED' } });

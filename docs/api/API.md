@@ -236,6 +236,20 @@ One consultation is created automatically for each confirmed booking. It can tak
 - `CONSENT_REQUIRED`
 - `TRANSCRIPT_CLOSED`
 
+## 8a. Consultation intelligence (Phase 8)
+
+AI summaries are generated after a session ends, but only with AI_PROCESSING consent. The merged transcript is deleted after processing, or after 7 days at most.
+
+| Method | Path | Roles | Notes |
+|---|---|---|---|
+| GET | `/consultations/:id/intelligence` | C, A, AD | `{consultationId, transcriptStatus, processing, summary, insights[]}`. Non-party → 404 |
+| DELETE | `/consultations/:id/summary` | C (owner) | Hides the summary from the customer |
+| GET | `/me/consultation-history` | C | `{customerId, timeline[], otherInsights[]}` |
+| GET | `/customers/:id/consultation-history` | A, AD | Same shape; admin access is audited |
+| POST | `/admin/consultations/:id/ai/retry` | AD | 202. 409 `TRANSCRIPT_UNAVAILABLE` / `AI_JOB_ACTIVE` |
+
+`processing.status`: QUEUED, RUNNING, WAITING_QUOTA, SUCCEEDED, FAILED, SKIPPED_NO_CONSENT. Insight `type`: KEY_POINT, RECOMMENDATION, FOLLOW_UP.
+
 ## 9. Admin users (AD)
 
 | Method | Path | Body | Notes |
@@ -256,4 +270,4 @@ One consultation is created automatically for each confirmed booking. It can tak
 6. Before the session: `GET /consultations` shows the consultation. Set consent with `PUT …/consent`.
 7. At session time: open `meetJoinUrl`. The astrologer calls `…/start`.
 8. During the session: transcript segments are posted to `…/segments`.
-9. After the session: the astrologer calls `…/end`. Reports arrive in Phase 9.
+9. After the session: the astrologer calls `…/end`. Then `GET /consultations/:id/intelligence` returns the AI summary (§8a).

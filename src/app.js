@@ -11,6 +11,8 @@ import { apiV1Routes, createLimiters } from './routes/index.js';
 import { createBookingService, maintenanceRoutes } from './modules/bookings/index.js';
 import { createPaymentService, paymentWebhookRoutes } from './modules/payments/index.js';
 import { createConsultationService } from './modules/consultations/index.js';
+import { createIntelligenceService } from './modules/intelligence/index.js';
+import { createGeminiClient } from './integrations/gemini/client.js';
 import { createGoogleCalendar } from './integrations/google/calendar.js';
 import { createRazorpayClient } from './integrations/razorpay/client.js';
 
@@ -67,6 +69,8 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
     ? createGoogleCalendar({ clientId: config.auth.google.clientId, clientSecret: config.auth.google.clientSecret })
     : null;
   const consultations = prisma ? createConsultationService({ prisma, config, calendar: meet, now, logger }) : null;
+  const ai = config.gemini?.apiKey ? createGeminiClient(config.gemini) : null;
+  const intelligence = prisma ? createIntelligenceService({ prisma, ai, now, logger }) : null;
   // Raw body for signature verification: must come before express.json().
   app.use(paymentWebhookRoutes({ payments, limiter: limiters.webhook }));
 
@@ -75,10 +79,11 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   app.use(healthRoutes({ db, logger }));
   if (bookings) {
     const tasks = [async () => ({ consultations: await consultations.runMaintenance() })];
+    tasks.push(async () => ({ intelligence: await intelligence.runMaintenance() }));
     if (payments) tasks.push(async () => ({ payments: await payments.runMaintenance() }));
     app.use(maintenanceRoutes({ secret: config.maintenanceCronSecret, bookings, tasks, limiter: limiters.maintenance }));
   }
-  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, consultations, limiters, now }));
+  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, consultations, intelligence, limiters, now }));
   extraRoutes?.(app);
 
   app.use(notFoundHandler());
