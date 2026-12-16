@@ -129,6 +129,10 @@ export function loadConfig(source = process.env) {
     if (env.ADMIN_EMAILS.length === 0) issues.push({ key: 'ADMIN_EMAILS', message: 'is required in production' });
     // Phase 5: the external cron (ADR 0002) needs the maintenance trigger.
     if (!env.MAINTENANCE_CRON_SECRET) issues.push({ key: 'MAINTENANCE_CRON_SECRET', message: 'is required in production' });
+    // Phase 6: payments cannot run without Razorpay credentials and the webhook secret.
+    for (const key of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET']) {
+      if (!env[key]) issues.push({ key, message: 'is required in production' });
+    }
   }
   if (issues.length > 0) throw new EnvValidationError(issues);
 
@@ -159,6 +163,7 @@ export function loadConfig(source = process.env) {
       keyId: env.RAZORPAY_KEY_ID,
       keySecret: env.RAZORPAY_KEY_SECRET,
       webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+      configured: Boolean(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET),
     }),
     gemini: Object.freeze({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL }),
     supabase: Object.freeze({ url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY }),

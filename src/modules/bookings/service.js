@@ -26,9 +26,13 @@ export const HISTORY_REASONS = Object.freeze({
   ABANDONED: 'ABANDONED',
   PROPOSAL_EXPIRED: 'PROPOSAL_EXPIRED',
   PROPOSAL_DECLINED: 'PROPOSAL_DECLINED',
+  PAYMENT_CAPTURED: 'PAYMENT_CAPTURED',
+  LATE_CAPTURE_RECONFIRMED: 'LATE_CAPTURE_RECONFIRMED',
+  LATE_CAPTURE_SLOT_TAKEN: 'LATE_CAPTURE_SLOT_TAKEN',
 });
 
 export const OUTBOX_EVENTS = Object.freeze({
+  CONFIRMED: 'booking.confirmed',
   CANCELLED: 'booking.cancelled',
   RESCHEDULED: 'booking.rescheduled',
   RESCHEDULE_PROPOSED: 'booking.reschedule_proposed',
@@ -206,6 +210,60 @@ export async function sweepTx(tx, at) {
     );
   }
   return { expiredHolds, expiredProposals };
+}
+
+/**
+ * Payment-capture hook for the payments module (Phase 6, ADR 0010). Call it inside the payments
+ * transaction, after taking ADVISORY_LOCK.BOOKING_SCHEDULE, when a payment first becomes CAPTURED.
+ *  - PENDING_PAYMENT (hold live or lapsed) or EXPIRED, slot still free and in the future
+ *      -> CONFIRMED, history row, `booking.confirmed` outbox row.
+ *  - slot taken, start passed, or booking cancelled -> no confirmation; the caller refunds 100 %
+ *      (LATE_CAPTURE). A lapsed PENDING_PAYMENT hold is expired on the way.
+ *  - already CONFIRMED or later -> ALREADY_CONFIRMED (idempotent).
+ * @returns {Promise<{ outcome: 'CONFIRMED'|'RECONFIRMED'|'ALREADY_CONFIRMED'|'REFUND_REQUIRED', booking: any }>}
+ */
+export async function confirmPaidTx(tx, bookingId, at) {
+  const booking = await tx.booking.findUnique({ where: { id: bookingId } });
+  if (!booking) throw notFound('Booking not found');
+  if (!['PENDING_PAYMENT', 'EXPIRED'].includes(booking.status)) {
+    const cancelled = booking.status.startsWith('CANCELLED');
+    return { outcome: cancelled ? 'REFUND_REQUIRED' : 'ALREADY_CONFIRMED', booking };
+  }
+  const lapsed = booking.status === 'EXPIRED' || (booking.holdExpiresAt && booking.holdExpiresAt <= at);
+  const taken = await occupancy(tx, { from: booking.startsAt, to: booking.endsAt, at, ignoreBookingId: booking.id });
+  const free = taken.length === 0 && booking.startsAt > at;
+
+  if (!free) {
+    if (booking.status === 'PENDING_PAYMENT') {
+      const { count } = await tx.booking.updateMany({
+        where: { id: booking.id, status: 'PENDING_PAYMENT' },
+        data: { status: 'EXPIRED', expiredAt: at },
+      });
+      if (count === 1) {
+        await history(tx, booking, 'EXPIRED', { actorType: 'SYSTEM', reason: HISTORY_REASONS.LATE_CAPTURE_SLOT_TAKEN });
+      }
+    }
+    return { outcome: 'REFUND_REQUIRED', booking: await tx.booking.findUnique({ where: { id: booking.id } }) };
+  }
+
+  // EXPIRED is terminal in the lifecycle table; late capture is the one documented way back
+  // (ADR 0010), still guarded on the current status and backed by booking_no_overlap.
+  const { count } = await tx.booking.updateMany({
+    where: { id: booking.id, status: booking.status },
+    data: { status: 'CONFIRMED', confirmedAt: at, holdExpiresAt: null, expiredAt: null },
+  });
+  if (count !== 1) throw invalidTransition(booking.status, 'CONFIRMED');
+  const reason = lapsed ? HISTORY_REASONS.LATE_CAPTURE_RECONFIRMED : HISTORY_REASONS.PAYMENT_CAPTURED;
+  await history(tx, booking, 'CONFIRMED', { actorType: 'SYSTEM', reason });
+  await outbox(tx, OUTBOX_EVENTS.CONFIRMED, booking.id, {
+    bookingId: booking.id,
+    customerId: booking.customerId,
+    startsAt: booking.startsAt.toISOString(),
+  });
+  return {
+    outcome: lapsed ? 'RECONFIRMED' : 'CONFIRMED',
+    booking: await tx.booking.findUnique({ where: { id: booking.id } }),
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

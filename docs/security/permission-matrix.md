@@ -72,11 +72,18 @@ Notes on Phase 5 rows:
 - Every admin read of bookings (list and single) and every admin cancellation writes `ADMIN_BOOKING_ACCESS`. The list event records only the count, not the booking ids.
 - An astrologer can cancel or propose a new time only for a `CONFIRMED` booking; the state machine refuses anything else with 409 `INVALID_STATUS_TRANSITION`.
 
+## Phase 6 rows
+
+| Resource | Customer | Astrologer | Admin |
+|---|---|---|---|
+| Create order / verify payment | own booking only (404 otherwise) | none | none |
+| Razorpay webhook | public, signature-verified | | |
+| List / issue refunds for a payment | none | none | yes; issuing writes `ADMIN_REFUND_OVERRIDE` + AdminAction |
+
 ## Planned rows (later phases; to be confirmed when built)
 
 | Resource | Customer | Astrologer | Admin |
 |---|---|---|---|
-| Payments and refunds (Phase 6) | own only, read | none | all, audited |
 | Consultations, recordings, transcripts, AI insights (Phases 7–9) | own only, per consent | assigned to them | read, audited |
 
 Admin access to sensitive customer data will write an audit event (`audit-events.md`).

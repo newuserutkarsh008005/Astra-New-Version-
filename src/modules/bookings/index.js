@@ -3,6 +3,7 @@ export {
   createBookingService,
   toBookingView,
   sweepTx,
+  confirmPaidTx,
   HISTORY_REASONS,
   OUTBOX_EVENTS,
 } from './service.js';

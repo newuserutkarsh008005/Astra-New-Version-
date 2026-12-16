@@ -9,6 +9,8 @@ import { errorHandler, notFoundHandler } from './core/middleware/error-handler.j
 import { healthRoutes } from './routes/health.js';
 import { apiV1Routes, createLimiters } from './routes/index.js';
 import { createBookingService, maintenanceRoutes } from './modules/bookings/index.js';
+import { createPaymentService, paymentWebhookRoutes } from './modules/payments/index.js';
+import { createRazorpayClient } from './integrations/razorpay/client.js';
 
 export const JSON_BODY_LIMIT = '100kb';
 
@@ -21,9 +23,10 @@ export const JSON_BODY_LIMIT = '100kb';
  * @param {any} [deps.google]  Google OAuth adapter, or null when Google is not configured
  * @param {ReturnType<typeof createLimiters>} [deps.limiters]
  * @param {() => number} [deps.now]  clock, injectable for tests
+ * @param {any} [deps.razorpay]  Razorpay adapter override (tests); defaults to the real client when configured
  * @param {(app: import('express').Express) => void} [deps.extraRoutes]  test hook, mounted before 404
  */
-export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, extraRoutes }) {
+export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, razorpay, extraRoutes }) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -55,14 +58,20 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
     }),
   );
 
+  const bookings = prisma ? createBookingService({ prisma, now }) : null;
+  const provider = razorpay ?? (config.razorpay?.configured ? createRazorpayClient(config.razorpay) : null);
+  const payments = prisma && provider ? createPaymentService({ prisma, razorpay: provider, config, now, logger }) : null;
+  // Raw body for signature verification: must come before express.json().
+  app.use(paymentWebhookRoutes({ payments, limiter: limiters.webhook }));
+
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use(healthRoutes({ db, logger }));
-  const bookings = prisma ? createBookingService({ prisma, now }) : null;
   if (bookings) {
-    app.use(maintenanceRoutes({ secret: config.maintenanceCronSecret, bookings, limiter: limiters.maintenance }));
+    const tasks = payments ? [async () => ({ payments: await payments.runMaintenance() })] : [];
+    app.use(maintenanceRoutes({ secret: config.maintenanceCronSecret, bookings, tasks, limiter: limiters.maintenance }));
   }
-  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, limiters, now }));
+  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, limiters, now }));
   extraRoutes?.(app);
 
   app.use(notFoundHandler());

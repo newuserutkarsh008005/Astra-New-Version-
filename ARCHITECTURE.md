@@ -1348,6 +1348,8 @@ Acceptance criteria:
 - Booking and payment states remain consistent.
 - External API failures are recoverable.
 
+Implementation notes: ADR 0010 and `docs/architecture/payments.md`. There is no commission (D-08), so the commission task is not applicable. Until Phase 7, refunds and reconciliation run from the maintenance trigger.
+
 ## Phase 7 — Consultations and video infrastructure
 
 **Objective:** Build the consultation lifecycle.

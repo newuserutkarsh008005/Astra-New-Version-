@@ -10,7 +10,7 @@ import { safeEqual } from '../../core/security/crypto.js';
 export const MAINTENANCE_PATH = '/internal/maintenance/run';
 export const MAINTENANCE_HEADER = 'x-maintenance-secret';
 
-export function maintenanceRoutes({ secret, bookings, limiter }) {
+export function maintenanceRoutes({ secret, bookings, tasks = [], limiter }) {
   const router = Router();
   if (!secret) return router;
 
@@ -20,7 +20,10 @@ export function maintenanceRoutes({ secret, bookings, limiter }) {
     if (typeof given !== 'string' || !safeEqual(given, secret)) {
       throw unauthorized();
     }
-    sendData(res, await bookings.runMaintenance(), { status: 202 });
+    const result = { ...(await bookings.runMaintenance()) };
+    // Extra idempotent tasks from other modules (payments, Phase 6), run after booking expiry.
+    for (const task of tasks) Object.assign(result, await task());
+    sendData(res, result, { status: 202 });
   });
   return router;
 }

@@ -17,6 +17,9 @@ const productionReady = {
   GOOGLE_OAUTH_REDIRECT_URI: 'https://app.example.com/auth/callback',
   ADMIN_EMAILS: 'owner@example.com',
   MAINTENANCE_CRON_SECRET: 'test-maintenance-secret-not-real-0000',
+  RAZORPAY_KEY_ID: 'rzp_test_fake',
+  RAZORPAY_KEY_SECRET: 'fake-key-secret-not-real',
+  RAZORPAY_WEBHOOK_SECRET: 'fake-webhook-secret-not-real',
 };
 
 const issueKeys = (fn) => {
@@ -130,11 +133,15 @@ describe('loadConfig', () => {
     assert.deepEqual(keys, ['ASTROLOGER_EMAILS']);
   });
 
-  it('requires Google keys, an admin email and the maintenance secret in production', () => {
+  it('requires Google, admin, maintenance and Razorpay keys in production', () => {
     const keys = issueKeys(() => loadConfig({ ...minimal, NODE_ENV: 'production' }));
-    assert.deepEqual(keys, ['ADMIN_EMAILS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'MAINTENANCE_CRON_SECRET']);
+    assert.deepEqual(keys, [
+      'ADMIN_EMAILS', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI', 'MAINTENANCE_CRON_SECRET',
+      'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET',
+    ]);
     const config = loadConfig(productionReady);
     assert.equal(config.auth.googleConfigured, true);
     assert.deepEqual(config.auth.adminEmails, ['owner@example.com']);
+    assert.equal(config.razorpay.configured, true);
   });
 });
