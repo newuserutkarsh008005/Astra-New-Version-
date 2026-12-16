@@ -239,9 +239,11 @@ describe('bookings API', needsDb, () => {
     });
     const run1 = await app.post(MAINTENANCE_PATH).set(MAINTENANCE_HEADER, secret);
     assert.equal(run1.status, 202);
-    assert.deepEqual(run1.body.data, { expiredHolds: 1, expiredProposals: 0 });
+    const { consultations: _c1, ...sweep1 } = run1.body.data;
+    assert.deepEqual(sweep1, { expiredHolds: 1, expiredProposals: 0, slotsEnded: 0 });
     const run2 = await app.post(MAINTENANCE_PATH).set(MAINTENANCE_HEADER, secret);
-    assert.deepEqual(run2.body.data, { expiredHolds: 0, expiredProposals: 0 });
+    const { consultations: _c2, ...sweep2 } = run2.body.data;
+    assert.deepEqual(sweep2, { expiredHolds: 0, expiredProposals: 0, slotsEnded: 0 });
   });
 });
 
@@ -389,10 +391,10 @@ describe('booking lifecycle over time', needsDb, () => {
     const booking = await confirmed();
     await service.propose(astroP, booking.id, { startsAt: SLOT_18.toISOString() });
     clock += DAY - MINUTE;
-    assert.deepEqual(await service.runMaintenance(), { expiredHolds: 0, expiredProposals: 0 });
+    assert.deepEqual(await service.runMaintenance(), { expiredHolds: 0, expiredProposals: 0, slotsEnded: 0 });
     clock += 2 * MINUTE;
-    assert.deepEqual(await service.runMaintenance(), { expiredHolds: 0, expiredProposals: 1 });
-    assert.deepEqual(await service.runMaintenance(), { expiredHolds: 0, expiredProposals: 0 });
+    assert.deepEqual(await service.runMaintenance(), { expiredHolds: 0, expiredProposals: 1, slotsEnded: 0 });
+    assert.deepEqual(await service.runMaintenance(), { expiredHolds: 0, expiredProposals: 0, slotsEnded: 0 });
     const row = await prisma.booking.findUnique({ where: { id: booking.id } });
     assert.equal(row.status, 'CANCELLED_BY_ASTROLOGER');
     assert.equal(row.proposalExpiresAt, null);

@@ -10,6 +10,7 @@ import { adminRoutes, createModerationService } from '../modules/admin/index.js'
 import { availabilityRoutes, createAvailabilityService } from '../modules/availability/index.js';
 import { bookingRoutes, createBookingService, occupancy } from '../modules/bookings/index.js';
 import { paymentRoutes } from '../modules/payments/index.js';
+import { consultationRoutes, createConsultationService } from '../modules/consultations/index.js';
 
 /** One limiter instance per name, so tests can build an app with fresh counters. */
 export function createLimiters({ now } = {}) {
@@ -21,6 +22,7 @@ export function createLimiters({ now } = {}) {
     authRefresh: make('authRefresh'),
     maintenance: make('maintenance'),
     webhook: make('webhook'),
+    transcript: make('transcript'),
   };
 }
 
@@ -33,7 +35,7 @@ export function createLimiters({ now } = {}) {
  * @param {ReturnType<typeof createLimiters>} [deps.limiters]
  * @param {() => number} [deps.now]
  */
-export function apiV1Routes({ config, prisma, google = null, bookings, payments = null, limiters = createLimiters(), now = Date.now } = {}) {
+export function apiV1Routes({ config, prisma, google = null, bookings, payments = null, consultations = null, limiters = createLimiters(), now = Date.now } = {}) {
   const router = Router();
   if (!prisma) return router;
   const bookingService = bookings ?? createBookingService({ prisma, now });
@@ -60,5 +62,12 @@ export function apiV1Routes({ config, prisma, google = null, bookings, payments 
   router.use(availabilityRoutes({ availability: createAvailabilityService({ prisma, occupancy, now }), authenticate }));
   router.use(bookingRoutes({ bookings: bookingService, authenticate }));
   router.use(paymentRoutes({ payments, authenticate }));
+  router.use(
+    consultationRoutes({
+      consultations: consultations ?? createConsultationService({ prisma, config, now }),
+      authenticate,
+      transcriptLimiter: limiters.transcript,
+    }),
+  );
   return router;
 }

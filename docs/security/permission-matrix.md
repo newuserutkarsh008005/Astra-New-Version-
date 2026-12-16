@@ -84,6 +84,7 @@ Notes on Phase 5 rows:
 
 | Resource | Customer | Astrologer | Admin |
 |---|---|---|---|
-| Consultations, recordings, transcripts, AI insights (Phases 7–9) | own only, per consent | assigned to them | read, audited |
+| Consultations (Phase 7): view, consent, transcript segments | own only; consent and segments per consent | view, start, end, segments | view only, audited, no join link |
+| Recordings, AI insights (Phases 8–9) | own only, per consent | assigned to them | read, audited |
 
 Admin access to sensitive customer data will write an audit event (`audit-events.md`).

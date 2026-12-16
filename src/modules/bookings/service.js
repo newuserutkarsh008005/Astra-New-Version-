@@ -29,6 +29,7 @@ export const HISTORY_REASONS = Object.freeze({
   PAYMENT_CAPTURED: 'PAYMENT_CAPTURED',
   LATE_CAPTURE_RECONFIRMED: 'LATE_CAPTURE_RECONFIRMED',
   LATE_CAPTURE_SLOT_TAKEN: 'LATE_CAPTURE_SLOT_TAKEN',
+  SLOT_ENDED: 'SLOT_ENDED',
 });
 
 export const OUTBOX_EVENTS = Object.freeze({
@@ -162,7 +163,7 @@ function cancelledPayload(booking, { status, actorType, refund }) {
 /**
  * Applies everything that has expired by `at`. Must run under the schedule lock, before any check
  * or write. Idempotent: running it twice changes nothing the second time.
- * @returns {Promise<{ expiredHolds: number, expiredProposals: number }>}
+ * @returns {Promise<{ expiredHolds: number, expiredProposals: number, slotsEnded: number }>}
  */
 export async function sweepTx(tx, at) {
   const holds = await tx.booking.findMany({
@@ -209,7 +210,23 @@ export async function sweepTx(tx, at) {
       cancelledPayload(booking, { status: 'CANCELLED_BY_ASTROLOGER', actorType: 'SYSTEM', refund }),
     );
   }
-  return { expiredHolds, expiredProposals };
+
+  // Phase 7: a confirmed slot whose end has passed awaits completion (BUSINESS-WORKFLOWS §8).
+  const ended = await tx.booking.findMany({
+    where: { status: 'CONFIRMED', endsAt: { lte: at } },
+    select: { id: true, status: true },
+  });
+  let slotsEnded = 0;
+  for (const booking of ended) {
+    const { count } = await tx.booking.updateMany({
+      where: { id: booking.id, status: 'CONFIRMED', endsAt: { lte: at } },
+      data: { status: 'AWAITING_COMPLETION' },
+    });
+    if (count !== 1) continue;
+    slotsEnded += 1;
+    await history(tx, booking, 'AWAITING_COMPLETION', { actorType: 'SYSTEM', reason: HISTORY_REASONS.SLOT_ENDED });
+  }
+  return { expiredHolds, expiredProposals, slotsEnded };
 }
 
 /**

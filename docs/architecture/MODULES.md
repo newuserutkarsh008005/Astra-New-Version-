@@ -21,7 +21,7 @@ Only folders a phase needs are created (CLAUDE.md). The tree below is the target
 | `bookings` | Booking lifecycle, the one-time reschedule (D-21), cancellation | 5 | **Built in Phase 5:** reserve (10-minute hold), abandon, customer cancel and one free reschedule, astrologer cancel and reschedule proposal, admin list/view/cancel, expiry sweep, `/internal/maintenance/run`. Every write runs under the `BOOKING_SCHEDULE` advisory lock with sweep-on-write (ADR 0009). Payments (Phase 6) and packs (OD-26) join later. |
 | `payments` | Razorpay orders, verification, webhooks, reconciliation | 6 | Webhooks are idempotent. |
 | `refunds` | Refund lifecycle, tiers (D-07), admin override (D-22) | 6 | Formula C-1 is provisional. |
-| `consultations` | Consultation lifecycle, consent, no-show and dispute reports (D-27), **transcript-segment intake** from the browser | 7 | Replaces the dropped `recordings` and `transcription` modules (ADR 0003). Transcript text is short-lived (C-4). |
+| `consultations` | Consultation lifecycle, consent, no-show and dispute reports (D-27), **transcript-segment intake** from the browser | 7 (Implemented) | Replaces the dropped `recordings` and `transcription` modules (ADR 0003). Transcript text is short-lived (C-4). |
 | `meetings` | Google Meet link creation and updates | 7 | Through `integrations/google`. |
 | `ai-processing` | Summary and insight jobs, processing versions, usage and quota tracking | 8 | Gemini free tier (D-25), queued when out of quota. |
 | `consultation-intelligence` | Longitudinal customer insights built from summaries | 8 | Only summaries and insights are kept (D-24). |

@@ -62,4 +62,5 @@ export const RATE_LIMITS = Object.freeze({
   authRefresh: { limit: 30, windowMs: 60_000 },
   maintenance: { limit: 10, windowMs: 60_000 },
   webhook: { limit: 120, windowMs: 60_000 },
+  transcript: { limit: 120, windowMs: 60_000 },
 });
