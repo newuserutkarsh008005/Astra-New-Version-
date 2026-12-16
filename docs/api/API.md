@@ -1,0 +1,259 @@
+# ASTRA API — frontend reference
+
+Status: **Implemented** through Phase 7 (auth, users, charts, astrologer profile, admin, availability, bookings, payments, consultations). AI reports (Phases 8–9) are not built yet.
+
+General rules (envelope, error shape, pagination, request ids, rate limits) are in [CONVENTIONS.md](CONVENTIONS.md). This file lists each endpoint and the flows the frontend needs.
+
+## Basics
+
+- **Base URL:** `{API_ORIGIN}/api/v1`. Health checks sit at the root: `GET /health`, `GET /ready`.
+- **Auth header:** `Authorization: Bearer <accessToken>` on every endpoint marked with a role.
+- **CORS:** only `FRONTEND_ORIGIN` is allowed.
+- **Success body:** `{ "data": …, "meta"?: { "nextCursor": "…" | null } }`
+- **Error body:** `{ "error": { "code", "message", "details"?, "requestId" } }`. Switch on `code`, never on `message`.
+- **Strict bodies:** an unknown field is rejected with 422 `VALIDATION_ERROR`, and `details` lists `{ path, message }`.
+- **Money:** integer paise plus `currency` (`"INR"`). Divide by 100 only for display.
+- **Times:** ISO 8601 UTC strings. Send `startsAt` exactly as it came back from `/availability/slots`.
+- **Pagination:** `?limit=1..100&cursor=<nextCursor>`. Stop when `nextCursor` is `null`.
+- **429 `RATE_LIMITED`:** wait for the number of seconds in `Retry-After`.
+
+Role legend: **Public** = no token · **Any** = any signed-in user · **C** = CUSTOMER · **A** = ASTROLOGER · **AD** = ADMIN.
+
+---
+
+## 1. Authentication (Google sign-in)
+
+### Flow
+
+1. `POST /auth/google/start` with `{ redirectPath? }`. The response is `{ authorizationUrl, binding }`.
+   - Store `binding` in `sessionStorage`.
+   - Send the browser to `authorizationUrl`.
+2. Google redirects back to the frontend callback page with `?code=…&state=…`.
+3. `POST /auth/google/callback` with `{ code, state, binding }`. The response is a token bundle (below).
+4. Keep `accessToken` in memory. Keep `refreshToken` in secure storage.
+5. When a call returns 401 `UNAUTHORIZED`, call `POST /auth/refresh` once, then retry the original call.
+   - Every refresh returns a **new** refresh token. Always replace the stored one.
+   - If an old refresh token is reused, the whole session is revoked and the user must sign in again.
+   - If two tabs refresh at the same moment, one of them can be logged out. Make sure only one refresh call is in flight at a time.
+
+**Token bundle** (from callback and refresh):
+```json
+{ "accessToken": "…", "accessTokenExpiresAt": "ISO", "refreshToken": "…", "refreshTokenExpiresAt": "ISO",
+  "user": { "id", "email", "displayName", "roles": ["CUSTOMER"], … } }
+```
+
+| Method | Path | Role | Body | Response |
+|---|---|---|---|---|
+| POST | `/auth/google/start` | Public | `{ redirectPath?: "/path" }` | `{ authorizationUrl, binding }` |
+| POST | `/auth/google/callback` | Public | `{ code, state, binding }` | token bundle |
+| POST | `/auth/refresh` | Public | `{ refreshToken }` | token bundle |
+| POST | `/auth/logout` | Any | — | 204 |
+| POST | `/auth/logout-all` | Any | — | 204 (signs out every device) |
+| GET | `/auth/sessions` | Any | — | list of active sessions |
+| DELETE | `/auth/sessions/:id` | Any | — | 204 |
+
+**Errors:**
+- 400: `OAUTH_STATE_INVALID` (restart sign-in), `LOGIN_FAILED`
+- 401: `INVALID_REFRESH_TOKEN` (send the user to login)
+- 403: `ACCOUNT_DISABLED`
+- 409: `EMAIL_IN_USE`
+- 503: `AUTH_NOT_CONFIGURED`, `GOOGLE_UNAVAILABLE`
+
+## 2. Users
+
+| Method | Path | Role | Body | Notes |
+|---|---|---|---|---|
+| GET | `/users/me` | Any | — | Current user and roles |
+| PATCH | `/users/me` | Any | `{ displayName?, phone?, timezone? }` | Send at least one field. `phone` is E.164 (`+919876543210`) or `null`. `timezone` is IANA (`Asia/Kolkata`). |
+
+## 3. Customer birth charts (C)
+
+**Chart fields:**
+
+| Field | Type and limits |
+|---|---|
+| `label` | string, up to 60 characters |
+| `fullName` | string, up to 120 characters |
+| `dateOfBirth` | `YYYY-MM-DD`, 1900-01-01 or later |
+| `timeOfBirth` | `HH:MM` (24-hour) or `null` |
+| `birthTimeUnknown` | boolean |
+| `placeText` | string, up to 200 characters |
+| `latitude` | number or `null` |
+| `longitude` | number or `null` |
+| `placeTimezone` | IANA zone or `null` |
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/customers/me/charts` | — | list |
+| POST | `/customers/me/charts` | all fields | 201, chart |
+| GET | `/customers/me/charts/:chartId` | — | chart |
+| PATCH | `/customers/me/charts/:chartId` | any subset of the fields | chart |
+| DELETE | `/customers/me/charts/:chartId` | — | 204. Returns 409 `CHART_IN_USE` if an upcoming booking uses the chart. |
+
+## 4. Astrologer profile
+
+| Method | Path | Role | Body |
+|---|---|---|---|
+| GET | `/astrologer` | Public | — Returns `{ displayName, bio, languages, updatedAt }` |
+| GET | `/astrologer/profile` | A | — |
+| PUT | `/astrologer/profile` | A | `{ displayName (≤80), bio? (≤2000 or null), languages: string[] (1–10, unique) }` |
+
+## 5. Availability
+
+| Method | Path | Role | Input | Notes |
+|---|---|---|---|---|
+| GET | `/availability/slots` | Public | `?from=YYYY-MM-DD&to=YYYY-MM-DD` | Slots `{ startsAt, endsAt, available }`. Show only slots where `available: true` as bookable. |
+| GET | `/availability/config` | Public | — | Price, timezone, booking window, hold minutes, refund tiers |
+| POST | `/admin/config` | AD | full config plus `reason` | Publishes a new config version |
+| GET | `/availability/blocks` | A, AD | `?from&to` | Blocked days and slots |
+| POST | `/availability/blocks` | A, AD | `{ date, start?: "HH:MM", note? }` | Leave out `start` to block the whole day. Returns 409 `SLOT_HAS_BOOKINGS` if the time is already booked. |
+| DELETE | `/availability/blocks/:blockId` | A, AD | — | 204 |
+
+## 6. Bookings
+
+**Booking object:**
+```json
+{ "id", "customerId", "chartId", "startsAt", "endsAt", "status", "holdExpiresAt", "paymentMethod",
+  "pricePaise", "currency", "configVersion", "rescheduleCount",
+  "proposal": { "startsAt", "endsAt", "expiresAt" } | null,
+  "confirmedAt", "expiredAt", "cancelledAt", "cancellationReason", "createdAt" }
+```
+
+**Status values:**
+- `PENDING_PAYMENT`
+- `CONFIRMED`
+- `AWAITING_COMPLETION`
+- `COMPLETED`
+- `NO_SHOW_REPORTED`
+- `DISPUTED`
+- `NO_SHOW_CUSTOMER`
+- `NO_SHOW_ASTROLOGER`
+- `EXPIRED`
+- `CANCELLED_BY_CUSTOMER`
+- `CANCELLED_BY_ASTROLOGER`
+- `CANCELLED_BY_ADMIN`
+
+**List query** (all three list endpoints): `?limit&cursor&status`.
+
+### Customer (C)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/bookings` | `{ startsAt, chartId, consent: { allow, textVersion } }` | 201. Holds the slot until `holdExpiresAt`; pay before then. |
+| GET | `/bookings` | — | Newest first, `meta.nextCursor` |
+| GET | `/bookings/:bookingId` | — | Includes `chartSnapshot` |
+| POST | `/bookings/:bookingId/abandon` | — | Releases an unpaid hold |
+| POST | `/bookings/:bookingId/cancel` | `{ reason? }` | The refund follows the config refund tiers |
+| POST | `/bookings/:bookingId/reschedule` | `{ startsAt }` | One free reschedule. Must be at least `rescheduleMinHours` before the start. |
+| POST | `/bookings/:bookingId/proposal/accept` | — | Accepts the astrologer's proposed time |
+| POST | `/bookings/:bookingId/proposal/decline` | — | Declines it |
+
+### Astrologer (A)
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/astrologer/bookings` | — |
+| GET | `/astrologer/bookings/:bookingId` | — |
+| POST | `/astrologer/bookings/:bookingId/cancel` | `{ reason? }` |
+| POST | `/astrologer/bookings/:bookingId/propose` | `{ startsAt, reason? }` |
+
+### Admin (AD)
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/admin/bookings` | — |
+| GET | `/admin/bookings/:bookingId` | — |
+| POST | `/admin/bookings/:bookingId/cancel` | `{ reason }` (required) |
+
+**Booking errors:**
+
+| HTTP | Codes |
+|---|---|
+| 409 | `SLOT_UNAVAILABLE`, `ACTIVE_HOLD_EXISTS` (`details.bookingId` points to the existing hold: resume it), `NOT_RESCHEDULABLE`, `PROPOSAL_PENDING`, `RESCHEDULE_LIMIT_REACHED`, `SAME_SLOT`, `NO_OPEN_PROPOSAL`, `CONCURRENT_UPDATE` (reload), `INVALID_STATUS_TRANSITION` |
+| 422 | `OUTSIDE_BOOKING_WINDOW`, `RESCHEDULE_TOO_LATE`, `VALIDATION_ERROR` |
+| 503 | `CONFIG_MISSING` |
+
+## 7. Payments (Razorpay)
+
+| Method | Path | Role | Body | Response |
+|---|---|---|---|---|
+| POST | `/payments/orders` | C | `{ bookingId }` | 201 `{ keyId, orderId, amountPaise, currency, paymentId }`. Repeating the call for the same booking returns the same order. |
+| POST | `/payments/verify` | C | `{ orderId, paymentId, signature }` | `{ outcome, payment, bookingStatus }` |
+| GET | `/admin/payments/:paymentId/refunds` | AD | — | list |
+| POST | `/admin/payments/:paymentId/refunds` | AD | `{ amountPaise, reason (3–500) }` | 201 |
+
+### Checkout flow
+
+1. `POST /payments/orders` with `{ bookingId }`.
+2. Open Razorpay Checkout with:
+   - `key: keyId`
+   - `order_id: orderId`
+   - `amount: amountPaise`
+   - `currency`
+3. In the Razorpay `handler`, send `POST /payments/verify` with the response fields mapped like this:
+   - `razorpay_order_id` → `orderId`
+   - `razorpay_payment_id` → `paymentId`
+   - `razorpay_signature` → `signature`
+4. Show the booking as confirmed only when `bookingStatus === "CONFIRMED"`.
+   - If verify fails or the tab closes, the server webhook still confirms the payment.
+   - Poll `GET /bookings/:id` for a few seconds before showing an error.
+
+**Errors:**
+- 409: `BOOKING_NOT_PAYABLE` (hold expired, already paid, or not awaiting payment), `PAYMENT_NOT_CAPTURED`, `REFUND_EXCEEDS_CAPTURED`
+- 422: `INVALID_SIGNATURE`
+- 503: `PAYMENTS_NOT_CONFIGURED`
+
+`POST /payments/webhooks/razorpay` is server-to-server only. The frontend never calls it.
+
+## 8. Consultations
+
+One consultation is created automatically for each confirmed booking. It can take up to one maintenance run to appear.
+
+**Consultation object:**
+```json
+{ "id", "bookingId", "status", "bookingStatus", "startsAt", "endsAt",
+  "meetReady": true, "meetJoinUrl": "https://meet.google.com/…" | null,
+  "startedAt", "endedAt", "transcriptStatus" }
+```
+- `meetJoinUrl` goes only to the customer and the astrologer. Admins always get `null`, and every admin view is audited.
+- While `meetReady` is `false`, show "Meeting link being prepared".
+
+| Method | Path | Role | Body | Notes |
+|---|---|---|---|---|
+| GET | `/consultations` | Any | — | The caller's own consultations. Admins see all. |
+| GET | `/consultations/:id` | Any (party or AD) | — | Returns 404 if the caller is not a party |
+| POST | `/consultations/:id/start` | A | — | Allowed from 10 min before `startsAt` until `endsAt` |
+| POST | `/consultations/:id/end` | A | — | — |
+| GET | `/consultations/:id/consent` | party | — | `[{ scope, textVersion, givenAt, withdrawnAt, effective }]` |
+| PUT | `/consultations/:id/consent` | C | `{ scope: "TRANSCRIPTION" \| "AI_PROCESSING", allow, textVersion }` | Withdrawal is locked once `startsAt` passes |
+| POST | `/consultations/:id/segments` | party | `{ segments: [{ sequence, startMs, endMs, text (≤2000), language? }] }` | 202 `{ received, accepted }`. Duplicate `sequence` values are ignored. Allowed from 5 min before `startsAt` to 15 min after `endsAt`, and only with transcription consent. |
+
+**Errors (all 409):**
+- `OUTSIDE_SESSION_WINDOW`
+- `CONSULTATION_STATE`
+- `BOOKING_NOT_ACTIVE`
+- `CONSENT_LOCKED`
+- `CONSENT_REQUIRED`
+- `TRANSCRIPT_CLOSED`
+
+## 9. Admin users (AD)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/admin/users` | — | `?limit&cursor&status` |
+| POST | `/admin/users/:userId/suspend` | `{ reason }` | Returns 409: `CANNOT_MODERATE_SELF`, `PROTECTED_ACCOUNT`, `INVALID_STATUS_TRANSITION` |
+| POST | `/admin/users/:userId/reactivate` | `{ reason? }` | — |
+
+---
+
+## End-to-end customer journey
+
+1. Sign in (§1). Call `GET /users/me`.
+2. Create a chart: `POST /customers/me/charts`.
+3. Pick a slot: `GET /availability/config` and `GET /availability/slots`.
+4. Hold the slot: `POST /bookings`. Show a countdown to `holdExpiresAt`.
+5. Pay: `POST /payments/orders` → Razorpay Checkout → `POST /payments/verify` (§7).
+6. Before the session: `GET /consultations` shows the consultation. Set consent with `PUT …/consent`.
+7. At session time: open `meetJoinUrl`. The astrologer calls `…/start`.
+8. During the session: transcript segments are posted to `…/segments`.
+9. After the session: the astrologer calls `…/end`. Reports arrive in Phase 9.
