@@ -1,8 +1,13 @@
 // Sidereal (Vedic) chart calculation, ADR 0014. Pure and deterministic: the same chart view and
 // CALC_VERSION always give the same output. Planet positions come from astronomy-engine (MIT);
 // Lahiri ayanamsa, mean lunar node, Ascendant, whole-sign houses and nakshatras are computed here.
-import * as A from 'astronomy-engine';
+import { createRequire } from 'node:module';
 import { conflict, validationError } from '../../core/errors/app-error.js';
+
+// astronomy-engine ships its ESM build (esm/astronomy.js) without a "type":"module" marker, so
+// runtimes without ESM syntax detection (Vercel) parse it as CommonJS and crash on `export`.
+// Load the package's CommonJS entry explicitly; it is the same library and gives identical results.
+const A = createRequire(import.meta.url)('astronomy-engine');
 
 export const CALC_VERSION = 'astro-1';
 
