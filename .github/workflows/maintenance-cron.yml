@@ -1,0 +1,36 @@
+# External free-tier scheduler for the backend maintenance run (booking expiry, payment
+# reconciliation, meetings, AI jobs and notification emails). See docs/operations/MAINTENANCE-CRON.md.
+# Needs repository secrets MAINTENANCE_URL (https://<api-host>/internal/maintenance/run) and
+# MAINTENANCE_CRON_SECRET (same value as the server env). Skips quietly until both are set.
+name: maintenance-cron
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: maintenance-cron
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger maintenance
+        env:
+          URL: ${{ secrets.MAINTENANCE_URL }}
+          SECRET: ${{ secrets.MAINTENANCE_CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "Maintenance secrets not configured; skipping."
+            exit 0
+          fi
+          # Retries cover a sleeping free-tier host waking up.
+          status=$(curl -sS -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 20 \
+            --retry-all-errors --max-time 90 -X POST -H "x-maintenance-secret: $SECRET" "$URL")
+          echo "HTTP $status"
+          [ "$status" = "202" ]
