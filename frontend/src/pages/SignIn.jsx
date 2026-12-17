@@ -25,6 +25,52 @@ function GoogleGlyph() {
   );
 }
 
+const GLYPHS = ['\u2648','\u2649','\u264A','\u264B','\u264C','\u264D','\u264E','\u264F','\u2650','\u2651','\u2652','\u2653'];
+// Fixed pseudo-random star positions (deterministic, so no layout shift between renders).
+const STARS = Array.from({ length: 46 }, (_, i) => ({
+  x: (i * 73.13) % 400, y: (i * 151.7 + 37) % 500, r: 0.5 + ((i * 7) % 5) * 0.25, d: (i % 9) * 0.6,
+}));
+
+function SignInOrrery() {
+  return (
+    <div className="signin-orrery" aria-hidden="true">
+      <svg viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <radialGradient id="orr-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" className="orr-g0" />
+            <stop offset="35%" className="orr-g1" />
+            <stop offset="100%" className="orr-g2" />
+          </radialGradient>
+        </defs>
+        <g className="orr-stars">
+          {STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r} style={{ animationDelay: `${s.d}s` }} />)}
+        </g>
+        <g transform="translate(200 250)">
+          <circle r="70" fill="url(#orr-glow)" className="orr-sun" />
+          <circle r="9" className="orr-core" />
+          <g className="orr-ring orr-ring--zodiac">
+            <circle r="168" className="orr-line" />
+            <circle r="146" className="orr-line orr-line--dash" />
+            {GLYPHS.map((g, i) => {
+              const a = (i * 30 - 90) * Math.PI / 180;
+              return (
+                <g key={g}>
+                  <line x1={Math.cos(a) * 146} y1={Math.sin(a) * 146} x2={Math.cos(a) * 168} y2={Math.sin(a) * 168} className="orr-line" />
+                  <text x={Math.cos(a + Math.PI / 12) * 157} y={Math.sin(a + Math.PI / 12) * 157} className="orr-glyph">{g}</text>
+                </g>
+              );
+            })}
+          </g>
+          <g className="orr-ring orr-ring--a"><circle r="54" className="orr-line orr-line--faint" /><circle cx="54" r="3.5" className="orr-planet" /></g>
+          <g className="orr-ring orr-ring--b"><circle r="88" className="orr-line orr-line--faint" /><circle cx="-88" r="5" className="orr-planet orr-planet--blue" /></g>
+          <g className="orr-ring orr-ring--c"><circle r="120" className="orr-line orr-line--faint" /><circle cy="120" r="4" className="orr-planet" /><circle cy="132" r="1.6" className="orr-planet orr-planet--moon" /></g>
+        </g>
+      </svg>
+      <p className="signin-orrery-cap">Your sky, mapped</p>
+    </div>
+  );
+}
+
 export default function SignIn() {
   const { status, user, startSignIn } = useAuth();
   const [params] = useSearchParams();
@@ -47,10 +93,7 @@ export default function SignIn() {
 
   return (
     <div className="signin">
-    <figure className="signin-photo">
-      <img src="/space/sm/deepfield.jpg" alt="" loading="eager" decoding="async" />
-      <figcaption>Deep field · placeholder image</figcaption>
-    </figure>
+    <SignInOrrery />
     <section className="auth-card panel" aria-labelledby="signin-title">
       <p className="eyebrow">Welcome</p>
       <h1 id="signin-title" className="page-title">Sign in to ASTRA</h1>

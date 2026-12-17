@@ -1,11 +1,34 @@
-/* Sign-in: photograph on one side, the form on the other. */
+/* Sign-in: animated orrery on one side, the form on the other. */
 .app .signin { width: 100%; max-width: 64rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
-.app .signin-photo { margin: 0; position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--obsidian); border-radius: var(--r-sm); }
-.app .signin-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.app .signin-photo figcaption { position: absolute; left: 1rem; bottom: .9rem; font: 400 10.5px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: rgba(244, 239, 229, .78); }
+.app .signin-orrery { position: relative; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--r-sm); --orr-sky1: var(--paper); --orr-sky2: var(--ivory); --orr-sky3: var(--ivory-deep); --orr-star: var(--midnight); --orr-line: var(--gold); --orr-faint: var(--line-strong); --orr-glyph: var(--accent-text); --orr-core: var(--gold); --orr-planet: var(--gold); --orr-blue: var(--info); --orr-moon: var(--slate); --orr-cap: var(--text-muted); background: radial-gradient(ellipse at 50% 45%, var(--orr-sky1) 0%, var(--orr-sky2) 55%, var(--orr-sky3) 100%); border: 1px solid var(--line); animation: orr-in 1.2s var(--ease-out, ease-out) both; }
+.app .signin-orrery svg { width: 100%; height: 100%; display: block; }
+.app .signin-orrery-cap { position: absolute; left: 1rem; bottom: .9rem; margin: 0; font: 400 10.5px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--orr-cap); }
+.orr-stars circle { fill: var(--orr-star); animation: orr-twinkle 3.6s ease-in-out infinite; }
+.orr-line { fill: none; stroke: var(--orr-line); stroke-opacity: .6; stroke-width: .8; }
+.orr-line--dash { stroke-dasharray: 2 5; }
+.orr-line--faint { stroke: var(--orr-faint); stroke-opacity: .5; }
+.orr-glyph { fill: var(--orr-glyph); font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.orr-core { fill: var(--orr-core); }
+.orr-g0 { stop-color: var(--orr-core); stop-opacity: .7; } .orr-g1 { stop-color: var(--orr-line); stop-opacity: .3; } .orr-g2 { stop-color: var(--orr-line); stop-opacity: 0; }
+.orr-sun { transform-origin: center; animation: orr-pulse 5s ease-in-out infinite; }
+.orr-planet { fill: var(--orr-planet); }
+.orr-planet--blue { fill: var(--orr-blue); }
+.orr-planet--moon { fill: var(--orr-moon); }
+.orr-ring { transform-box: view-box; transform-origin: 0 0; animation: orr-spin linear infinite; }
+.orr-ring--zodiac { animation-duration: 160s; animation-direction: reverse; }
+.orr-ring--a { animation-duration: 14s; }
+.orr-ring--b { animation-duration: 26s; }
+.orr-ring--c { animation-duration: 44s; }
+@keyframes orr-spin { to { transform: rotate(360deg); } }
+@keyframes orr-twinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes orr-pulse { 0%, 100% { transform: scale(1); opacity: .85; } 50% { transform: scale(1.12); opacity: 1; } }
+@keyframes orr-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app .signin-orrery, .orr-stars circle, .orr-sun, .orr-ring { animation: none; }
+}
 .app .signin .auth-card { margin: 0; box-shadow: none; border: 0; border-top: 1px solid var(--midnight); border-radius: 0; background: transparent; padding-left: 0; padding-right: 0; }
 @media (max-width: 767px) {
   .app .signin { grid-template-columns: 1fr; gap: 1.5rem; }
-  .app .signin-photo { aspect-ratio: 16 / 7; }
+  .app .signin-orrery { aspect-ratio: 16 / 9; }
   .app .signin .auth-card { max-width: none; }
 }
