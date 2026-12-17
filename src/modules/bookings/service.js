@@ -87,6 +87,8 @@ function proposalView(booking) {
   };
 }
 
+const PAYMENT_ID = { payment: { select: { id: true } } };
+
 /** What every party may see of a booking. Birth details are added only where the matrix allows. */
 export function toBookingView(booking, { withChart = false } = {}) {
   const view = {
@@ -109,6 +111,8 @@ export function toBookingView(booking, { withChart = false } = {}) {
     cancellationReason: booking.cancellationReason,
     createdAt: booking.createdAt,
   };
+  // Set only where the read loaded the payment (one payment per booking; null until checkout).
+  if (booking.payment !== undefined) view.paymentId = booking.payment?.id ?? null;
   if (withChart) view.chartSnapshot = booking.chartSnapshot ?? null;
   return view;
 }
@@ -312,6 +316,7 @@ async function page(db, baseWhere, input, view) {
     where,
     orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
     take: limit + 1,
+    include: PAYMENT_ID,
   });
   const items = rows.slice(0, limit);
   const nextCursor = rows.length > limit ? encodeCursor(items[items.length - 1]) : null;
@@ -428,7 +433,7 @@ export function createBookingService({ prisma, now = Date.now }) {
   }
 
   async function getMine(principal, bookingId) {
-    const booking = await prisma.booking.findFirst({ where: { id: bookingId, customerId: principal.userId } });
+    const booking = await prisma.booking.findFirst({ where: { id: bookingId, customerId: principal.userId }, include: PAYMENT_ID });
     if (!booking) throw notFound('Booking not found');
     return toBookingView(booking, { withChart: true });
   }
@@ -673,7 +678,7 @@ export function createBookingService({ prisma, now = Date.now }) {
   }
 
   async function getForAstrologer(principal, bookingId) {
-    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: PAYMENT_ID });
     if (!booking) throw notFound('Booking not found');
     return toBookingView(booking, { withChart: true });
   }
@@ -692,7 +697,7 @@ export function createBookingService({ prisma, now = Date.now }) {
   }
 
   async function getForAdmin(principal, bookingId, client = {}) {
-    const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: PAYMENT_ID });
     if (!booking) throw notFound('Booking not found');
     await recordAudit(prisma, {
       event: AUDIT_EVENTS.ADMIN_BOOKING_ACCESS,

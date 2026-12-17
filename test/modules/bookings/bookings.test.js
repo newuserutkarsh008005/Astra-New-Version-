@@ -207,6 +207,15 @@ describe('bookings API', needsDb, () => {
     assert.equal(list.body.data[0].chartSnapshot, undefined);
     const view = await app.get(`/api/v1/admin/bookings/${booking.id}`).set(admin.auth);
     assert.equal(view.status, 200);
+    assert.equal(view.body.data.paymentId, null);
+    assert.equal(list.body.data[0].paymentId, null);
+    const payment = await prisma.payment.create({
+      data: { purpose: 'BOOKING', bookingId: booking.id, customerId: c.user.id, amountPaise: 1000, razorpayOrderId: `order_pid_${booking.id}` },
+    });
+    const withPay = await app.get(`/api/v1/admin/bookings/${booking.id}`).set(admin.auth);
+    assert.equal(withPay.body.data.paymentId, payment.id);
+    const listPay = await app.get('/api/v1/admin/bookings').set(admin.auth);
+    assert.equal(listPay.body.data[0].paymentId, payment.id);
 
     const noReason = await app.post(`/api/v1/admin/bookings/${booking.id}/cancel`).set(admin.auth).send({});
     assert.equal(noReason.status, 422);
