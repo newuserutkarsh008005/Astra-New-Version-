@@ -1,6 +1,6 @@
 # ASTRA API — frontend reference
 
-Status: **Implemented** through Phase 7 (auth, users, charts, astrologer profile, admin, availability, bookings, payments, consultations). AI reports (Phases 8–9) are not built yet.
+Status: **Implemented** through Phase 9 (auth, users, charts, astrologer profile, admin, availability, bookings, payments, consultations, AI intelligence, reports, notifications, reviews, analytics).
 
 General rules (envelope, error shape, pagination, request ids, rate limits) are in [CONVENTIONS.md](CONVENTIONS.md). This file lists each endpoint and the flows the frontend needs.
 
@@ -89,6 +89,15 @@ Role legend: **Public** = no token · **Any** = any signed-in user · **C** = CU
 | GET | `/customers/me/charts/:chartId` | — | chart |
 | PATCH | `/customers/me/charts/:chartId` | any subset of the fields | chart |
 | DELETE | `/customers/me/charts/:chartId` | — | 204. Returns 409 `CHART_IN_USE` if an upcoming booking uses the chart. |
+| GET | `/customers/me/charts/:chartId/computed` | — | Computed sidereal chart (below) |
+| GET | `/astrologer/bookings/:bookingId/chart` (A) | — | The same computed chart, built from the booking's chart snapshot. Returns 404 if the booking has no chart. |
+
+**Computed chart** (calculated on request, not stored; ADR 0014):
+
+- Fields: `{ calcVersion: "astro-1", zodiac: "SIDEREAL", ayanamsa: { name: "LAHIRI", degrees }, houseSystem: "WHOLE_SIGN", birthTimeKnown, utcInstant, ascendant, houses, planets[9], notes[] }`.
+- Each planet: `{ body, longitude, sign, signDegree, nakshatra, pada, retrograde, house? }`. Rahu and Ketu use the mean node.
+- Unknown birth time: positions are calculated for local noon, and `ascendant`, `houses` and `planet.house` are left out or `null`. The Moon may be off by about 6°.
+- Errors: 409 `CHART_INCOMPLETE` if latitude, longitude or timezone is missing; 422 if the timezone is invalid; 404 if the chart is not yours.
 
 ## 4. Astrologer profile
 

@@ -88,6 +88,10 @@ describe('customer birth charts (real PostgreSQL)', needsDb, () => {
     assert.equal((await api.patch(url).set(other.auth).send({ label: 'x' })).status, 404);
     assert.equal((await api.delete(url).set(other.auth)).status, 404);
     assert.deepEqual((await api.get(CHARTS).set(other.auth)).body.data, []);
+    assert.equal((await api.get(`${url}/computed`).set(other.auth)).status, 404);
+    const computed = await api.get(`${url}/computed`).set(owner.auth);
+    assert.equal(computed.status, 200);
+    assert.equal(computed.body.data.planets.length, 9);
     assert.equal((await api.get(url).set(owner.auth)).body.data.label, 'Me', 'untouched');
   });
 

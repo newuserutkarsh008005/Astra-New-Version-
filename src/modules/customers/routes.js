@@ -5,6 +5,7 @@ import { requireRole } from '../../core/middleware/require-role.js';
 import { sendData } from '../../core/http/response.js';
 import { validateParams } from '../../core/http/validate.js';
 import { chartIdParams } from './service.js';
+import { computeChart } from './astro.js';
 
 export function customerRoutes({ charts, authenticate }) {
   const router = Router();
@@ -19,6 +20,9 @@ export function customerRoutes({ charts, authenticate }) {
   });
   router.get('/customers/me/charts/:chartId', ...customerOnly, withChartId, async (req, res) => {
     sendData(res, await charts.get(req.principal, req.validParams.chartId));
+  });
+  router.get('/customers/me/charts/:chartId/computed', ...customerOnly, withChartId, async (req, res) => {
+    sendData(res, computeChart(await charts.get(req.principal, req.validParams.chartId)));
   });
   router.patch('/customers/me/charts/:chartId', ...customerOnly, withChartId, async (req, res) => {
     sendData(res, await charts.update(req.principal, req.validParams.chartId, req.body ?? {}));

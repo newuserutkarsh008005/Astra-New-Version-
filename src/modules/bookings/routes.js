@@ -7,6 +7,8 @@ import { sendData } from '../../core/http/response.js';
 import { validateParams } from '../../core/http/validate.js';
 import { clientInfo } from '../auth/index.js';
 import { bookingIdParams } from './service.js';
+import { computeChart } from '../customers/index.js';
+import { notFound } from '../../core/errors/app-error.js';
 
 const listMeta = ({ nextCursor }) => ({ nextCursor });
 
@@ -52,6 +54,11 @@ export function bookingRoutes({ bookings, authenticate }) {
   });
   router.get('/astrologer/bookings/:bookingId', ...astrologerOnly, withBookingId, async (req, res) => {
     sendData(res, await bookings.getForAstrologer(req.principal, id(req)));
+  });
+  router.get('/astrologer/bookings/:bookingId/chart', ...astrologerOnly, withBookingId, async (req, res) => {
+    const booking = await bookings.getForAstrologer(req.principal, id(req));
+    if (!booking.chartSnapshot) throw notFound('Booking has no birth chart');
+    sendData(res, computeChart(booking.chartSnapshot));
   });
   router.post('/astrologer/bookings/:bookingId/cancel', ...astrologerOnly, withBookingId, async (req, res) => {
     sendData(res, await bookings.cancelAsAstrologer(req.principal, id(req), req.body ?? {}));
