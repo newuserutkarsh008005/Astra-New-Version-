@@ -90,5 +90,6 @@ Rules 1 and 3 are checked by `test/architecture/boundaries.test.js` (added in Ph
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Phase 8 | |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Phase 9 | |
 | `SENTRY_DSN`, `APP_BASE_URL` | Optional | |
+| `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `EMAIL_FROM` | Optional | Email via Brevo (ADR 0017). When `EMAIL_PROVIDER=brevo`, the key and sender are required. Unset means email deliveries are skipped. |
 
 When a phase starts using a variable, it becomes required in `env.js` for that phase, and a test covers it.

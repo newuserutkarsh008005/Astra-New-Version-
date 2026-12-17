@@ -86,6 +86,11 @@ const schema = z.object({
   // Operations
   MAINTENANCE_CRON_SECRET: optional(secret(32)),
   SENTRY_DSN: optional(httpUrl),
+
+  // Email (ADR 0017): Brevo transactional API. Unset = email deliveries are skipped.
+  EMAIL_PROVIDER: optional(z.enum(['brevo'])),
+  EMAIL_API_KEY: optional(z.string()),
+  EMAIL_FROM: optional(z.email()),
 });
 
 export class EnvValidationError extends Error {
@@ -123,6 +128,11 @@ export function loadConfig(source = process.env) {
   }
   if (env.ASTROLOGER_EMAILS.length > 1) {
     issues.push({ key: 'ASTROLOGER_EMAILS', message: 'may list at most one email (one astrologer, R-AST-1)' });
+  }
+  if (env.EMAIL_PROVIDER) {
+    for (const key of ['EMAIL_API_KEY', 'EMAIL_FROM']) {
+      if (!env[key]) issues.push({ key, message: 'is required when EMAIL_PROVIDER is set' });
+    }
   }
   if (isProduction) {
     for (const key of ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_OAUTH_REDIRECT_URI']) {
@@ -172,5 +182,11 @@ export function loadConfig(source = process.env) {
     supabase: Object.freeze({ url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY }),
     maintenanceCronSecret: env.MAINTENANCE_CRON_SECRET,
     sentryDsn: env.SENTRY_DSN,
+    email: Object.freeze({
+      provider: env.EMAIL_PROVIDER,
+      apiKey: env.EMAIL_API_KEY,
+      from: env.EMAIL_FROM,
+      configured: Boolean(env.EMAIL_PROVIDER && env.EMAIL_API_KEY && env.EMAIL_FROM),
+    }),
   });
 }

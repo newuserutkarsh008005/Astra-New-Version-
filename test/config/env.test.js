@@ -133,6 +133,16 @@ describe('loadConfig', () => {
     assert.deepEqual(keys, ['ASTROLOGER_EMAILS']);
   });
 
+  it('leaves email unconfigured by default and requires key and sender when a provider is set', () => {
+    assert.equal(loadConfig(minimal).email.configured, false);
+    const keys = issueKeys(() => loadConfig({ ...minimal, EMAIL_PROVIDER: 'brevo' }));
+    assert.deepEqual(keys, ['EMAIL_API_KEY', 'EMAIL_FROM']);
+    assert.throws(() => loadConfig({ ...minimal, EMAIL_PROVIDER: 'smtp' }), EnvValidationError);
+    const config = loadConfig({ ...minimal, EMAIL_PROVIDER: 'brevo', EMAIL_API_KEY: 'test-key', EMAIL_FROM: 'noreply@example.com' });
+    assert.equal(config.email.configured, true);
+    assert.equal(config.email.from, 'noreply@example.com');
+  });
+
   it('requires Google, admin, maintenance and Razorpay keys in production', () => {
     const keys = issueKeys(() => loadConfig({ ...minimal, NODE_ENV: 'production' }));
     assert.deepEqual(keys, [

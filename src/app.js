@@ -12,6 +12,7 @@ import { createBookingService, maintenanceRoutes } from './modules/bookings/inde
 import { createPaymentService, paymentWebhookRoutes } from './modules/payments/index.js';
 import { createConsultationService } from './modules/consultations/index.js';
 import { createIntelligenceService } from './modules/intelligence/index.js';
+import { createBrevoMailer } from './integrations/brevo/client.js';
 import { createGeminiClient } from './integrations/gemini/client.js';
 import { createGoogleCalendar } from './integrations/google/calendar.js';
 import { createRazorpayClient } from './integrations/razorpay/client.js';
@@ -33,7 +34,7 @@ export const JSON_BODY_LIMIT = '100kb';
  * @param {any} [deps.razorpay]  Razorpay adapter override (tests); defaults to the real client when configured
  * @param {(app: import('express').Express) => void} [deps.extraRoutes]  test hook, mounted before 404
  */
-export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, razorpay, calendar, storage, mailer = null, extraRoutes }) {
+export function createApp({ config, logger, db, prisma, google = null, limiters = createLimiters(), now = Date.now, razorpay, calendar, storage, mailer, extraRoutes }) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -78,7 +79,11 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
     ? createSupabaseStorage({ url: config.supabase.url, serviceRoleKey: config.supabase.serviceRoleKey })
     : null;
   const reports = prisma ? createReportService({ prisma, storage: objectStore, now, logger, ownerEmail: config.auth?.astrologerEmails?.[0] ?? null }) : null;
-  const notifications = prisma ? createNotificationService({ prisma, mailer, now, logger }) : null;
+  // Tests inject a mailer (or null); otherwise build Brevo from config when configured (ADR 0017).
+  const emailMailer = mailer !== undefined
+    ? mailer
+    : config.email?.configured ? createBrevoMailer({ apiKey: config.email.apiKey, from: config.email.from }) : null;
+  const notifications = prisma ? createNotificationService({ prisma, mailer: emailMailer, now, logger }) : null;
   // Raw body for signature verification: must come before express.json().
   app.use(paymentWebhookRoutes({ payments, limiter: limiters.webhook }));
 
