@@ -6,6 +6,7 @@ export const FAKE_CLIENT = Object.freeze({
   clientId: 'test-client.apps.googleusercontent.com',
   clientSecret: 'test-client-secret-not-real',
   redirectUri: 'http://localhost:5173/auth/callback',
+  calendarRedirectUri: 'http://localhost:5173/studio/calendar/callback',
 });
 
 export function createFakeGoogle({ now = Date.now } = {}) {
@@ -20,6 +21,8 @@ export function createFakeGoogle({ now = Date.now } = {}) {
     tokenFail: null, // 'network' | 'timeout' | 500
     // code -> claims overrides; the nonce is filled from what the test registers
     codes: new Map(),
+    calendarCodes: new Map(), // code -> token response body
+    revoked: [],
   };
 
   function signIdToken(claims, { alg = 'RS256', keyId = kid, key = privateKey } = {}) {
@@ -52,6 +55,20 @@ export function createFakeGoogle({ now = Date.now } = {}) {
     return code;
   }
 
+  /** Registers a Calendar connect code; body overrides the token response. */
+  function issueCalendarCode(overrides = {}) {
+    const code = `cal-${state.calendarCodes.size + 1}-${Math.random().toString(36).slice(2)}`;
+    state.calendarCodes.set(code, {
+      access_token: 'fake-cal-access-not-real',
+      refresh_token: 'fake-cal-refresh-not-real',
+      expires_in: 3599,
+      token_type: 'Bearer',
+      scope: 'https://www.googleapis.com/auth/calendar.events',
+      ...overrides,
+    });
+    return code;
+  }
+
   async function fetchImpl(url, init = {}) {
     const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
     if (url.startsWith('https://www.googleapis.com/oauth2/v3/certs')) {
@@ -65,13 +82,23 @@ export function createFakeGoogle({ now = Date.now } = {}) {
       if (state.tokenFail === 'timeout') throw new DOMException('timed out', 'TimeoutError');
       if (typeof state.tokenFail === 'number') return json(state.tokenFail, { error: 'server_error' });
       const params = new URLSearchParams(init.body);
+      const cal = state.calendarCodes.get(params.get('code'));
+      if (cal) {
+        state.calendarCodes.delete(params.get('code'));
+        if (!params.get('code_verifier') || params.get('redirect_uri') !== FAKE_CLIENT.calendarRedirectUri) return json(400, { error: 'invalid_grant' });
+        return json(200, cal);
+      }
       const claims = state.codes.get(params.get('code'));
       if (!claims || !params.get('code_verifier')) return json(400, { error: 'invalid_grant' });
       state.codes.delete(params.get('code'));
       return json(200, { id_token: signIdToken(claims), access_token: 'unused', token_type: 'Bearer', expires_in: 3599 });
     }
+    if (url === 'https://oauth2.googleapis.com/revoke') {
+      state.revoked.push(new URLSearchParams(init.body).get('token'));
+      return json(200, {});
+    }
     throw new Error(`unexpected fetch: ${url}`);
   }
 
-  return { fetchImpl, state, issueCode, signIdToken, claimsFor, kid };
+  return { fetchImpl, state, issueCode, issueCalendarCode, signIdToken, claimsFor, kid };
 }

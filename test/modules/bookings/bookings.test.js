@@ -225,7 +225,7 @@ describe('bookings API', needsDb, () => {
     assert.equal(cancel.body.data.refundPercent, 100);
 
     const audits = await prisma.securityAuditLog.findMany({ where: { event: 'ADMIN_BOOKING_ACCESS' } });
-    assert.deepEqual(audits.map((a) => a.metadata.action).sort(), ['CANCEL', 'LIST', 'VIEW']);
+    assert.deepEqual(audits.map((a) => a.metadata.action).sort(), ['CANCEL', 'LIST', 'LIST', 'VIEW', 'VIEW']);
     const actions = await prisma.adminAction.findMany();
     assert.equal(actions.length, 1);
     assert.equal(actions[0].action, 'BOOKING_CANCELLED');

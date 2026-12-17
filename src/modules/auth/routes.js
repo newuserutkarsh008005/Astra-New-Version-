@@ -53,5 +53,20 @@ export function authRoutes({ auth, authenticate, limiters }) {
     res.status(204).end();
   });
 
+  // Owner Google Calendar connect (docs/security/oauth-flows.md §Calendar).
+  router.post('/auth/google/calendar/start', authenticate, limiters.authStart, noStore, async (req, res) => {
+    sendData(res, await auth.startCalendarConnect(req.principal, req.body ?? {}));
+  });
+  router.post('/auth/google/calendar/callback', authenticate, limiters.authCallback, noStore, async (req, res) => {
+    sendData(res, await auth.completeCalendarConnect(req.principal, req.body ?? {}, clientInfo(req)));
+  });
+  router.get('/auth/google/calendar', authenticate, noStore, async (req, res) => {
+    sendData(res, await auth.calendarStatus(req.principal));
+  });
+  router.delete('/auth/google/calendar', authenticate, noStore, async (req, res) => {
+    await auth.disconnectCalendar(req.principal, clientInfo(req));
+    res.status(204).end();
+  });
+
   return router;
 }

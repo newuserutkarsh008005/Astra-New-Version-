@@ -5,7 +5,7 @@
 //   they are stored as HMAC-SHA256 hashes, and the PKCE verifier is encrypted.
 // - Every query on sessions is scoped by the principal's user id.
 import { z } from 'zod';
-import { AppError, notFound } from '../../core/errors/app-error.js';
+import { AppError, forbidden, notFound } from '../../core/errors/app-error.js';
 import { parseOrThrow } from '../../core/http/validate.js';
 import { ACCESS_TOKEN_AUDIENCE, ACCESS_TOKEN_ISSUER, accountDisabled } from '../../core/middleware/require-auth.js';
 import { decrypt, encrypt, hmacSha256, pkceChallenge, randomToken, safeEqual } from '../../core/security/crypto.js';
@@ -74,6 +74,16 @@ export const callbackSchema = z.strictObject({
   state: opaque,
   binding: opaque,
 });
+export const calendarCallbackSchema = callbackSchema;
+export const calendarConnectFailed = () =>
+  new AppError({ statusCode: 400, code: 'CONNECT_FAILED', message: 'Google Calendar access was not granted; start again and allow calendar access' });
+const calendarNotConfigured = () =>
+  new AppError({ statusCode: 503, code: 'AUTH_NOT_CONFIGURED', message: 'Google Calendar connect is not configured on this server' });
+// Different AAD from login: a login state used here (or the reverse) fails to decrypt → OAUTH_STATE_INVALID.
+const CALENDAR_VERIFIER_AAD = 'oauth-state-verifier:calendar:v1';
+const credentialAad = (userId) => `google_credential:${userId}`;
+const CALENDAR_EVENTS_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+
 export const refreshSchema = z.strictObject({ refreshToken: opaque });
 
 // Thrown inside a transaction to roll it back; handled by the caller.
@@ -135,7 +145,131 @@ export function createAuthService({ config, prisma, google = null, rolesFor, now
     });
   }
 
+  /** Owner Calendar connect: only the owner astrologer (first ASTROLOGER_EMAILS entry). */
+  function requireOwner(principal) {
+    const owner = config.auth.astrologerEmails?.[0];
+    if (!owner || !principal.roles?.includes('ASTROLOGER') || principal.email !== owner) {
+      throw forbidden('Only the owner astrologer can connect Google Calendar');
+    }
+    if (!google?.calendarConfigured) throw calendarNotConfigured();
+  }
+
+  async function consumeState({ state, binding }, aad, client) {
+    const at = new Date(now());
+    const stateHash = hash(state);
+    const consumed = await prisma.oAuthState.updateMany({
+      where: { stateHash, consumedAt: null, expiresAt: { gt: at } },
+      data: { consumedAt: at },
+    });
+    const fail = async (reason) => {
+      await audit(prisma, AUDIT_EVENTS.OAUTH_STATE_INVALID, client, { metadata: { reason, flow: 'calendar' } });
+      return oauthStateInvalid();
+    };
+    if (consumed.count !== 1) throw await fail('state');
+    const record = await prisma.oAuthState.findUnique({ where: { stateHash } });
+    if (!record || !safeEqual(record.bindingHash, hash(binding))) throw await fail('binding');
+    try {
+      return { record, verifier: decrypt(tokenEncryptionKey, record.codeVerifierEncrypted, aad) };
+    } catch {
+      throw await fail('verifier');
+    }
+  }
+
   return {
+    /** Owner Calendar connect, step 1: single-use state + Google consent URL for calendar.events. */
+    async startCalendarConnect(principal, input) {
+      requireOwner(principal);
+      const { redirectPath } = parseOrThrow(startSchema, input ?? {});
+      const state = randomToken(32);
+      const binding = randomToken(32);
+      const verifier = randomToken(48);
+      await prisma.oAuthState.create({
+        data: {
+          stateHash: hash(state),
+          nonceHash: hash(randomToken(32)), // no ID token in this flow; column is required
+          bindingHash: hash(binding),
+          codeVerifierEncrypted: encrypt(tokenEncryptionKey, verifier, CALENDAR_VERIFIER_AAD),
+          redirectPath: redirectPath ?? null,
+          expiresAt: new Date(now() + OAUTH_STATE_TTL_MS),
+        },
+      });
+      const authorizationUrl = google.buildCalendarAuthorizationUrl({
+        state,
+        codeChallenge: pkceChallenge(verifier),
+        loginHint: principal.email,
+      });
+      return { authorizationUrl, binding };
+    },
+
+    /** Owner Calendar connect, step 2: consume state, exchange code (outside any transaction), store tokens encrypted. */
+    async completeCalendarConnect(principal, input, client) {
+      requireOwner(principal);
+      const parsed = parseOrThrow(calendarCallbackSchema, input ?? {});
+      const { record, verifier } = await consumeState(parsed, CALENDAR_VERIFIER_AAD, client);
+
+      let tokens;
+      try {
+        tokens = await google.exchangeCalendarCode({ code: parsed.code, codeVerifier: verifier });
+      } catch (err) {
+        const reason = err instanceof GoogleUnavailableError ? `unavailable:${err.reason}` : err instanceof GoogleRejectedError ? err.reason : null;
+        if (reason === null) throw err;
+        await audit(prisma, AUDIT_EVENTS.GOOGLE_CALENDAR_CONNECT_FAILED, client, { userId: principal.userId, metadata: { reason } });
+        throw err instanceof GoogleUnavailableError ? googleUnavailable() : calendarConnectFailed();
+      }
+      const missing = !tokens.refreshToken ? 'no_refresh_token' : !tokens.scopes.includes(CALENDAR_EVENTS_SCOPE) ? 'scope_not_granted' : null;
+      if (missing) {
+        await audit(prisma, AUDIT_EVENTS.GOOGLE_CALENDAR_CONNECT_FAILED, client, { userId: principal.userId, metadata: { reason: missing } });
+        throw calendarConnectFailed();
+      }
+
+      const aad = credentialAad(principal.userId);
+      const data = {
+        refreshTokenEncrypted: encrypt(tokenEncryptionKey, tokens.refreshToken, aad),
+        accessTokenEncrypted: tokens.accessToken ? encrypt(tokenEncryptionKey, tokens.accessToken, aad) : null,
+        accessTokenExpiresAt: tokens.accessToken && tokens.expiresIn ? new Date(now() + tokens.expiresIn * 1000) : null,
+        scopes: tokens.scopes,
+      };
+      const credential = await withTransaction(prisma, async (tx) => {
+        const saved = await tx.googleCredential.upsert({
+          where: { userId: principal.userId },
+          create: { userId: principal.userId, ...data },
+          update: data,
+        });
+        await audit(tx, AUDIT_EVENTS.GOOGLE_CALENDAR_CONNECTED, client, { userId: principal.userId, metadata: { scopes: tokens.scopes } });
+        return saved;
+      });
+      return { connected: true, scopes: credential.scopes, connectedAt: credential.updatedAt.toISOString(), redirectPath: record.redirectPath };
+    },
+
+    /** Whether the owner has a stored Calendar credential. */
+    async calendarStatus(principal) {
+      requireOwner(principal);
+      const credential = await prisma.googleCredential.findUnique({ where: { userId: principal.userId } });
+      if (!credential) return { connected: false, scopes: [], connectedAt: null };
+      return { connected: true, scopes: credential.scopes, connectedAt: credential.updatedAt.toISOString() };
+    },
+
+    /** Deletes the stored credential (idempotent), then revokes it at Google best effort, outside the transaction. */
+    async disconnectCalendar(principal, client) {
+      requireOwner(principal);
+      const removed = await withTransaction(prisma, async (tx) => {
+        const credential = await tx.googleCredential.findUnique({ where: { userId: principal.userId } });
+        if (!credential) return null;
+        await tx.googleCredential.delete({ where: { userId: principal.userId } });
+        await audit(tx, AUDIT_EVENTS.GOOGLE_CALENDAR_DISCONNECTED, client, { userId: principal.userId });
+        return credential;
+      });
+      if (removed) {
+        let token = null;
+        try {
+          token = decrypt(tokenEncryptionKey, removed.refreshTokenEncrypted, credentialAad(principal.userId));
+        } catch {
+          /* unreadable: nothing to revoke */
+        }
+        if (token) await google.revokeToken(token);
+      }
+    },
+
     /** Step 1: create a single-use OAuth state and return Google's authorization URL plus the browser binding. */
     async startGoogleLogin(input) {
       if (!google) throw authNotConfigured();

@@ -59,6 +59,27 @@ Role legend: **Public** = no token · **Any** = any signed-in user · **C** = CU
 - 409: `EMAIL_IN_USE`
 - 503: `AUTH_NOT_CONFIGURED`, `GOOGLE_UNAVAILABLE`
 
+### Google Calendar connect (owner-astrologer only)
+
+A separate flow from sign-in (`docs/security/oauth-flows.md` §Calendar). It needs a signed-in session (`Authorization: Bearer`). Only the owner-astrologer (the single `ASTROLOGER_EMAILS` entry) may call these endpoints. Admins, customers and anyone else get 403 `FORBIDDEN`, so hide the "Connect Google Calendar" card for them.
+
+1. `POST /auth/google/calendar/start` with `{ redirectPath? }`. The response is `{ authorizationUrl, binding }`. Store `binding` in `sessionStorage` (same as login) and send the browser to `authorizationUrl`.
+2. Google redirects to `GOOGLE_CALENDAR_REDIRECT_URI`, the frontend page `/studio/calendar/callback`, with `?code=…&state=…`.
+3. `POST /auth/google/calendar/callback` with `{ code, state, binding }`. The response is `{ connected: true, scopes, connectedAt, redirectPath }`. `redirectPath` is the value sent to start, or `null`.
+
+| Method | Path | Role | Body | Response |
+|---|---|---|---|---|
+| POST | `/auth/google/calendar/start` | Owner | `{ redirectPath?: "/path" }` | `{ authorizationUrl, binding }` |
+| POST | `/auth/google/calendar/callback` | Owner | `{ code, state, binding }` | `{ connected: true, scopes, connectedAt, redirectPath }` |
+| GET | `/auth/google/calendar` | Owner | — | `{ connected, scopes, connectedAt }` (`scopes`/`connectedAt` are `null` when not connected) |
+| DELETE | `/auth/google/calendar` | Owner | — | 204 (idempotent; revokes at Google and deletes the stored credential) |
+
+**Errors:**
+- 400: `OAUTH_STATE_INVALID` (unknown, expired, replayed, wrong binding or a login state: restart), `CONNECT_FAILED` (Google returned no refresh token or the Calendar scope was not granted: restart and accept all permissions), `VALIDATION_ERROR`
+- 401: `UNAUTHORIZED`
+- 403: `FORBIDDEN` (not the owner-astrologer)
+- 503: `AUTH_NOT_CONFIGURED` (`GOOGLE_CALENDAR_REDIRECT_URI` unset), `GOOGLE_UNAVAILABLE`
+
 ## 2. Users
 
 | Method | Path | Role | Body | Notes |

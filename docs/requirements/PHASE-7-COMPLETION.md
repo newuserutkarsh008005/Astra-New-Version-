@@ -18,6 +18,6 @@ Date: 2026-12-16. Decision record: ADR 0011.
 - Calendar adapter `src/integrations/google/calendar.js` with tests (fake fetch).
 
 ## Not started
-- Owner Calendar/Meet OAuth connect endpoint (status stays `NOT_CONNECTED` until built).
+- Owner Calendar/Meet OAuth connect endpoints: Implemented and tested 2026-12-17 (`/auth/google/calendar*`, docs/security/oauth-flows.md).
 - pg-boss worker (maintenance endpoint used instead).
 - No live Google calls were made. Verified with fakes only.

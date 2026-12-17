@@ -9,6 +9,8 @@ export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 export const GOOGLE_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com']);
 export const LOGIN_SCOPES = 'openid email profile';
+export const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
+export const CALENDAR_CONNECT_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_JWKS_TTL_MS = 60 * 60 * 1000;
@@ -44,6 +46,7 @@ function b64urlJson(part) {
  * @param {string} opts.clientId
  * @param {string} opts.clientSecret
  * @param {string} opts.redirectUri
+ * @param {string} [opts.calendarRedirectUri]  owner Calendar connect callback (a frontend page); optional
  * @param {typeof fetch} [opts.fetchImpl]
  * @param {number} [opts.timeoutMs]
  * @param {number} [opts.jwksTtlMs]
@@ -53,6 +56,7 @@ export function createGoogleOAuth({
   clientId,
   clientSecret,
   redirectUri,
+  calendarRedirectUri = null,
   fetchImpl = globalThis.fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
   jwksTtlMs = DEFAULT_JWKS_TTL_MS,
@@ -111,6 +115,72 @@ export function createGoogleOAuth({
   }
 
   return {
+    /** True when the owner Calendar connect flow has a redirect URI. */
+    calendarConfigured: Boolean(calendarRedirectUri),
+
+    /** Calendar connect URL: calendar.events only, offline access, consent forced so a refresh token is issued. */
+    buildCalendarAuthorizationUrl({ state, codeChallenge, loginHint }) {
+      if (!calendarRedirectUri) throw new Error('Google Calendar connect is not configured');
+      const url = new URL(GOOGLE_AUTH_URL);
+      const params = {
+        client_id: clientId,
+        redirect_uri: calendarRedirectUri,
+        response_type: 'code',
+        scope: CALENDAR_CONNECT_SCOPE,
+        state,
+        code_challenge: codeChallenge,
+        code_challenge_method: 'S256',
+        access_type: 'offline',
+        prompt: 'consent',
+      };
+      if (loginHint) params.login_hint = loginHint;
+      url.search = new URLSearchParams(params).toString();
+      return url.toString();
+    },
+
+    /**
+     * Exchanges a Calendar connect code. Never call inside a database transaction.
+     * @returns {Promise<{ refreshToken: string | null, accessToken: string | null, expiresIn: number | null, scopes: string[] }>}
+     */
+    async exchangeCalendarCode({ code, codeVerifier }) {
+      if (!calendarRedirectUri) throw new Error('Google Calendar connect is not configured');
+      const { status, body } = await request(GOOGLE_TOKEN_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          code_verifier: codeVerifier,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: calendarRedirectUri,
+        }).toString(),
+      });
+      if (status !== 200) throw new GoogleRejectedError(typeof body?.error === 'string' ? body.error.slice(0, 64) : `status_${status}`);
+      return {
+        refreshToken: typeof body?.refresh_token === 'string' ? body.refresh_token : null,
+        accessToken: typeof body?.access_token === 'string' ? body.access_token : null,
+        expiresIn: Number.isFinite(body?.expires_in) ? body.expires_in : null,
+        scopes: typeof body?.scope === 'string' ? body.scope.split(/\s+/).filter(Boolean) : [],
+      };
+    },
+
+    /** Revokes a token at Google. Best effort: resolves true/false and never throws. */
+    async revokeToken(token) {
+      try {
+        const res = await fetchImpl(GOOGLE_REVOKE_URL, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ token }).toString(),
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+        await res.body?.cancel?.().catch(() => {});
+        return res.status === 200;
+      } catch {
+        return false;
+      }
+    },
+
     /** The URL the browser is sent to. Only identity scopes. */
     buildAuthorizationUrl({ state, nonce, codeChallenge }) {
       const url = new URL(GOOGLE_AUTH_URL);

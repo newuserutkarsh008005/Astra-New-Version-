@@ -69,6 +69,8 @@ const schema = z.object({
   GOOGLE_CLIENT_ID: optional(z.string()),
   GOOGLE_CLIENT_SECRET: optional(z.string()),
   GOOGLE_OAUTH_REDIRECT_URI: optional(httpUrl),
+  // Owner Calendar connect (frontend page /studio/calendar/callback). Optional: without it the connect endpoints return 503.
+  GOOGLE_CALENDAR_REDIRECT_URI: optional(httpUrl),
 
   // Phase 6 (payments). Test-mode keys only until live KYC.
   RAZORPAY_KEY_ID: optional(z.string()),
@@ -157,6 +159,7 @@ export function loadConfig(source = process.env) {
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
         redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI,
+        calendarRedirectUri: env.GOOGLE_CALENDAR_REDIRECT_URI,
       }),
     }),
     razorpay: Object.freeze({

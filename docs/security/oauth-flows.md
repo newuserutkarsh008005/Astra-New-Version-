@@ -1,11 +1,11 @@
 # OAuth flows: Google login vs Google Meet
 
-ARCHITECTURE.md §8.2 and R-AUTH-5 require two **separate** flows. Only the login flow exists in Phase 3.
+ARCHITECTURE.md §8.2 and R-AUTH-5 require two **separate** flows. Both flows are implemented: login (Phase 3) and owner Calendar connect.
 
-| | Login (implemented) | Calendar / Meet authorization (planned) |
+| | Login (implemented) | Calendar / Meet authorization (implemented) |
 |---|---|---|
 | Who | Every user | The owner-astrologer only |
-| Scopes | `openid email profile` (`LOGIN_SCOPES`) | Calendar event scopes, requested only in this flow |
+| Scopes | `openid email profile` (`LOGIN_SCOPES`) | `CALENDAR_CONNECT_SCOPE` (Calendar events), requested only in this flow |
 | Tokens kept | None from Google; only the verified identity (`googleSub`, email, name, picture) | Google refresh token, AES-256-GCM encrypted in `google_credentials` |
 | Revocation | ASTRA session revocation (`token-lifecycle.md`) | Disconnect endpoint deletes `google_credentials` and revokes at Google |
 | Phase | 3 | 7 (consultations and meetings) |
@@ -33,6 +33,17 @@ Login tokens are never used for Calendar or Meet calls, and login never asks for
 
 When the Google variables are unset (allowed outside production), both endpoints answer 503 `AUTH_NOT_CONFIGURED`.
 
+## Calendar connect flow (owner only)
+
+Endpoints: `POST /auth/google/calendar/start`, `POST /auth/google/calendar/callback`, `GET /auth/google/calendar`, `DELETE /auth/google/calendar`. All need an authenticated principal with role `ASTROLOGER` whose email equals the single `ASTROLOGER_EMAILS` entry; anyone else gets 403 (checked in the service, defence in depth even though only one astrologer can exist, R-AST-1).
+
+1. **Start** reuses `oauth_states` exactly like login (hashed state and binding, encrypted PKCE verifier, safe `redirectPath`, 10-minute expiry), but the verifier is encrypted with a distinct AAD (`oauth-state-verifier:calendar:v1`), so a login state cannot complete a calendar connect or the reverse (400 `OAUTH_STATE_INVALID`). The URL asks for the Calendar scope with `access_type=offline` and `prompt=consent`, and redirects to `GOOGLE_CALENDAR_REDIRECT_URI` (frontend page `/studio/calendar/callback`). Returns `{ authorizationUrl, binding }`.
+2. **Callback** `{ code, state, binding }`: single-use state and binding check as for login; then, **outside any transaction**, the code exchange. No refresh token or Calendar scope missing → 400 `CONNECT_FAILED` (`GOOGLE_CALENDAR_CONNECT_FAILED` audited). Google unreachable → 503 `GOOGLE_UNAVAILABLE`. Then one transaction upserts `google_credentials` (refresh token AES-256-GCM encrypted with `TOKEN_ENCRYPTION_KEY`, AAD `google_credential:<userId>`) and writes `GOOGLE_CALENDAR_CONNECTED`. Returns `{ connected, scopes, connectedAt, redirectPath }` with `Cache-Control: no-store`.
+3. **Status** returns `{ connected, scopes, connectedAt }`; no token ever leaves the server.
+4. **Disconnect** deletes the credential (and audits `GOOGLE_CALENDAR_DISCONNECTED`) then revokes the token at Google best-effort, outside the transaction. Repeating it is a 204 no-op.
+
+When `GOOGLE_CALENDAR_REDIRECT_URI` is unset (it is optional), start and callback answer 503 `AUTH_NOT_CONFIGURED`. It must be registered as an authorized redirect URI in the Google console.
+
 ## Tests
 
-`test/modules/auth/auth.test.js`: missing, malformed, expired and replayed state; concurrent callbacks with one state (exactly one wins); wrong binding; nonce mismatch; unverified email; Google outage; suspended account; email collision; callback rate limit. `test/integrations/google/oauth.test.js`: scopes and PKCE in the URL, ID-token checks, forged `alg`, unknown `kid`, JWKS caching and outages. All Google calls in tests go to an in-process fake (`test/integrations/google/fake-google.js`); no live Google call is made.
+`test/modules/auth/auth.test.js`: missing, malformed, expired and replayed state; concurrent callbacks with one state (exactly one wins); wrong binding; nonce mismatch; unverified email; Google outage; suspended account; email collision; callback rate limit. `test/integrations/google/oauth.test.js`: scopes and PKCE in the URL, ID-token checks, forged `alg`, unknown `kid`, JWKS caching and outages. `test/modules/auth/calendar.test.js`: owner-only access (403 for admin and customer, unit test for a non-owner astrologer), connect, replay, login-state rejection, missing refresh token, Google outage, status, idempotent disconnect with one revoke. All Google calls in tests go to an in-process fake (`test/integrations/google/fake-google.js`); no live Google call is made.
