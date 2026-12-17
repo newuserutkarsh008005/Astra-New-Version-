@@ -4,16 +4,21 @@
  */
 export const CHAPTERS = [
   { id: 'creation', n: '01', title: 'The Creation' },
-  { id: 'order', n: '02', title: 'The Celestial Order' },
-  { id: 'human', n: '03', title: 'The Human Connection' },
-  { id: 'guides', n: '04', title: 'The Guides' },
-  { id: 'journey', n: '05', title: 'Your Journey' },
+  { id: 'light', n: '02', title: 'First Light' },
+  { id: 'order', n: '03', title: 'The Celestial Order' },
+  { id: 'collide', n: '04', title: 'Encounters' },
+  { id: 'human', n: '05', title: 'The Human Connection' },
+  { id: 'kin', n: '06', title: 'Kinship' },
+  { id: 'guides', n: '07', title: 'The Guides' },
+  { id: 'cycle', n: '08', title: 'Cycles' },
+  { id: 'change', n: '09', title: 'Change' },
+  { id: 'journey', n: '10', title: 'Your Journey' },
 ];
 
-/** Section lengths in viewport heights. Desktop totals 9, mobile 11. */
+/** Section lengths in viewport heights. Desktop totals 14.8, mobile 18.2. */
 export const LENGTHS = {
-  desktop: [1.6, 2.5, 1.8, 1.8, 1.3],
-  mobile: [2, 3, 2.2, 2.2, 1.6],
+  desktop: [1.6, 1.3, 2.2, 1.3, 1.6, 1.3, 1.6, 1.3, 1.3, 1.3],
+  mobile: [2, 1.6, 2.6, 1.6, 2, 1.6, 2, 1.6, 1.6, 1.6],
 };
 
 /**
@@ -57,7 +62,8 @@ export const ease = (x) => x * x * (3 - 2 * x);
 
 /** Keyframes for a chapter-start table: [p, position, lookAt]. Positions in world units. */
 function baseKeyframes(starts) {
-  const [, c2, c3, c4, c5] = starts;
+  // Camera beats land on the chapters that carry a 3D subject.
+  const [c2, c3, c4, c5] = [2, 4, 6, 9].map((i) => starts[i]);
   const mid = (a, b) => a + (b - a) / 2;
   // V3: one luminous locus at the origin (the Source) that each chapter re-reads.
   return [

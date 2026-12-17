@@ -31,6 +31,16 @@ export function readDeviceSignals() {
     memory: navigator.deviceMemory,
     coarsePointer: mq('(pointer: coarse)'),
     saveData: Boolean(navigator.connection?.saveData),
+    effectiveType: navigator.connection?.effectiveType || '',
     reducedMotion: mq('(prefers-reduced-motion: reduce)'),
   };
+}
+
+/**
+ * Whether to download the 3D world at all. Visitors who asked for reduced motion,
+ * enabled Save-Data, or are on a 2G-class connection keep the still composition.
+ */
+export function shouldLoadWorld({ webgl, reducedMotion = false, saveData = false, effectiveType = '' }) {
+  if (!webgl || reducedMotion || saveData) return false;
+  return !/(^|-)2g$/.test(effectiveType);
 }

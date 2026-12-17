@@ -13,16 +13,22 @@ export default function StaticCosmos({ className }) {
           <stop offset="0.5" stopColor="#2a1d0e" stopOpacity="0.4" />
           <stop offset="1" stopColor="#03050d" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="sc-core" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#fff8ec" />
-          <stop offset="0.35" stopColor="#e9b98a" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#e9b98a" stopOpacity="0" />
+        <radialGradient id="sc-body" cx="35%" cy="35%" r="75%">
+          <stop offset="0" stopColor="#ecd8ac" />
+          <stop offset="0.55" stopColor="#9c7a4c" />
+          <stop offset="1" stopColor="#140e08" />
         </radialGradient>
+        <clipPath id="sc-front"><rect x="0" y="405" width="1600" height="495" /></clipPath>
       </defs>
       <rect width="1600" height="900" fill="#03050d" />
       <rect width="1600" height="900" fill="url(#sc-neb)" />
       {STARS.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.s} fill="#f5eddc" opacity={s.o} />)}
-      <circle cx="800" cy="405" r="150" fill="url(#sc-core)" />
+      {/* Saturn: back half of the ring, the planet, then the front half over it. */}
+      <g transform="rotate(-18 800 420)">
+        <ellipse cx="800" cy="420" rx="330" ry="70" fill="none" stroke="#c9a66e" strokeOpacity="0.55" strokeWidth="38" />
+        <circle cx="800" cy="420" r="120" fill="url(#sc-body)" />
+        <ellipse cx="800" cy="420" rx="330" ry="70" fill="none" stroke="#d8b880" strokeOpacity="0.7" strokeWidth="38" clipPath="url(#sc-front)" />
+      </g>
     </svg>
   );
 }

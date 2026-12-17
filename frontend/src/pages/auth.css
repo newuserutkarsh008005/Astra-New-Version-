@@ -1,4 +1,11 @@
-.auth-card { max-width: 30rem; margin: clamp(1rem, 6vh, 4rem) auto 0; display: grid; gap: 1.1rem; }
-.auth-card .page-title { font-size: clamp(2rem, 7vw, 2.8rem); }
-.auth-google { background: var(--celestial-white); }
-.auth-fine { font-size: .78rem; color: var(--dust); margin: 0; line-height: 1.5; }
+/* Sign-in: photograph on one side, the form on the other. */
+.app .signin { width: 100%; max-width: 64rem; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(2rem, 5vw, 4rem); align-items: center; }
+.app .signin-photo { margin: 0; position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: var(--obsidian); border-radius: var(--r-sm); }
+.app .signin-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.app .signin-photo figcaption { position: absolute; left: 1rem; bottom: .9rem; font: 400 10.5px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: rgba(244, 239, 229, .78); }
+.app .signin .auth-card { margin: 0; box-shadow: none; border: 0; border-top: 1px solid var(--midnight); border-radius: 0; background: transparent; padding-left: 0; padding-right: 0; }
+@media (max-width: 767px) {
+  .app .signin { grid-template-columns: 1fr; gap: 1.5rem; }
+  .app .signin-photo { aspect-ratio: 16 / 7; }
+  .app .signin .auth-card { max-width: none; }
+}

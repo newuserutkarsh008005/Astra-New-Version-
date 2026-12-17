@@ -1,0 +1,131 @@
+/* App-page themes. Light = "temple dawn", dark = "deep space". Toggled by data-theme on .app. */
+
+/* ── Temple dawn (default) ───────────────────────────────────────── */
+.app {
+  --obsidian:#2A1410; --midnight:#4A1E1A; --cosmic:#6B2E22; --charcoal:#33231C;
+  --ivory:#F5ECDC; --paper:#FCF6EA; --ivory-deep:#EEE1CA;
+  --gold:#C8641E; --gold-soft:#E8B04A; --stone:#A8988A; --slate:#6E5D52;
+  --accent-text:#9A4612;
+  --line:#E4D3B6; --line-strong:#CDB894; --control-border:#9C8670;
+  --hairline-on-ink: rgba(232,176,74,.18);
+  --scrim: rgba(42,20,16,.42);
+  --skeleton: var(--ivory-deep);
+  --loader-track: var(--line-strong);
+  --text-on-ink:#FCF6EA; --text-on-ink-muted:#D9C3A5;
+  --shadow-2: 0 18px 48px rgba(74,30,26,.14);
+  color-scheme: light;
+  background-color: var(--ivory);
+  /* Faint yantra line motif, fixed in the top-right corner. */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%23C8641E' stroke-opacity='.10' stroke-width='1'%3E%3Ccircle cx='200' cy='200' r='190'/%3E%3Ccircle cx='200' cy='200' r='150'/%3E%3Ccircle cx='200' cy='200' r='60'/%3E%3Cpath d='M200 40 339 280H61z'/%3E%3Cpath d='M200 360 61 120h278z'/%3E%3Cpath d='M200 10v380M10 200h380'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right -140px top -120px;
+  background-size: 520px;
+  background-attachment: fixed;
+}
+
+/* ── Deep space ──────────────────────────────────────────────────── */
+.app[data-theme="dark"] {
+  /* "Ink" primitives become starlight; "paper" primitives become the void. */
+  --obsidian:#EEF0F6; --midnight:#C9D2E6; --cosmic:#9FB0D0; --charcoal:#D5DAE4;
+  --ivory:#05070D; --paper:#0C1120; --ivory-deep:#131A2C;
+  --gold:#C9A86A; --gold-soft:#E2C98F; --stone:#7C869A; --slate:#98A2B6;
+  --surface-ink:#111934;
+  --text-on-ink:#EEF0F6; --text-on-ink-muted:#98A2B6;
+  --accent-text:#E2C98F;
+  --line:#1E2840; --line-strong:#2C3858; --control-border:#4A5675;
+  --success:#8DBA7E; --success-bg:#13241A; --warning:#E0B464; --warning-bg:#2A2012;
+  --info:#8FB4D6; --info-bg:#0F1E2E; --danger:#E5877A; --danger-bg:#2C1412;
+  --hairline-on-ink: rgba(226,201,143,.16);
+  --scrim: rgba(2,3,8,.66);
+  --skeleton: var(--ivory-deep);
+  --loader-track: var(--line-strong);
+  --shadow-2: 0 18px 48px rgba(0,0,0,.55);
+  color-scheme: dark;
+  background-color: var(--ivory);
+  /* Sparse static star field plus a faint nebula wash. */
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1px 1px at 68% 9%, rgba(255,255,255,.45), transparent 60%),
+    radial-gradient(1.5px 1.5px at 84% 42%, rgba(226,201,143,.55), transparent 60%),
+    radial-gradient(1px 1px at 33% 64%, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1px 1px at 52% 86%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1px 1px at 7% 78%, rgba(255,255,255,.3), transparent 60%),
+    radial-gradient(1.5px 1.5px at 92% 88%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(60% 45% at 85% 0%, rgba(70,60,140,.22), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(30,70,120,.18), transparent 70%);
+  background-size: auto;
+  background-position: 0 0;
+  background-attachment: fixed;
+}
+/* Primary buttons and selected states: starlight fill needs dark text. */
+.app[data-theme="dark"] img { opacity: .92; }
+
+/* ── Toggle ──────────────────────────────────────────────────────── */
+.app .theme-tog { display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.app .theme-tog:hover, .app .theme-tog:focus-visible { background: var(--surface-sunk); }
+.app .mtop .theme-tog { margin-left: auto; }
+.app .mtop .theme-tog + .bell { margin-left: 0; }
+.app .solo-top { display: flex; align-items: center; justify-content: space-between; }
+@media (prefers-reduced-motion: no-preference) {
+  .app, .app .top, .app .card { transition: background-color .3s ease, color .3s ease, border-color .3s ease; }
+}
+
+/* ---- Kundli (North Indian chart) ---- */
+.app .kundli { margin: 24px 0 28px; max-width: 360px; }
+.app .kundli svg { display: block; width: 100%; height: auto; }
+.app .kundli .k-frame { fill: var(--paper); stroke: var(--midnight); stroke-width: 1.5; }
+.app .kundli .k-house { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+.app .kundli .k-lagna { fill: color-mix(in srgb, var(--gold) 10%, transparent); stroke: var(--gold); }
+.app .kundli .k-sign { font: 400 10px var(--f-mono); fill: var(--text-muted); text-anchor: middle; }
+.app .kundli .k-pl { font: 600 12.5px var(--f-ui); fill: var(--text-strong); text-anchor: middle; }
+.app .kundli figcaption { margin-top: 8px; font-size: 12px; }
+
+/* ---- Astrologer page ---- */
+.app .astro-head { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 32px; align-items: center; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
+.app .astro-head .astro-photo { width: 140px; }
+.app .astro-id h1 { margin: 0; overflow-wrap: normal; word-break: keep-all; }
+.app .astro-id .langs { margin: 8px 0 0; }
+.app .astro-id .bio { margin: 14px 0 0; max-width: 60ch; }
+.app .astro-body { margin-top: 36px; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+.app .book-aside .price { margin: 6px 0 0; }
+.app .book-aside .kv { grid-template-columns: 1fr; gap: 12px; }
+.app .book-aside .kv > div { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.app .book-aside .kv dd { text-align: right; }
+.app .policy-d { margin-top: 14px; font-size: 13px; }
+.app .policy-d summary { cursor: pointer; color: var(--text-muted); font: 400 11px/20px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; }
+.app .policy-d .policy { margin-top: 8px; }
+@media (max-width: 600px) {
+  .app .astro-head { grid-template-columns: 96px minmax(0, 1fr); gap: 18px; }
+  .app .astro-head .astro-photo { width: 96px; }
+}
+
+/* ---- Book page ---- */
+.app fieldset.step-pane { border: 0; padding: 0; margin: 0; min-width: 0; }
+.app .step-q { padding: 0; font: 500 24px/30px var(--f-display); color: var(--text-strong); margin-bottom: 12px; }
+.app .chart-opt { align-items: center; background: transparent; }
+.app .chart-opt input { margin-top: 0; }
+.app .co-txt { display: flex; flex-direction: column; gap: 2px; }
+.app .co-link { margin-top: 12px; }
+.app .step-nav { justify-content: flex-end; border-top: 0; padding-top: 0; margin-top: 28px; }
+.app .step-nav:has(> :nth-child(2)) { justify-content: space-between; }
+.app .summary .total .price { font-size: 26px; }
+.app .summary .policy-d summary { color: var(--text-muted); }
+
+/* Astrologer page: undo the legacy two-column .astro grid (celestial.css) so the header spans full width */
+.app .astro { display: block; }
+
+/* Astrologer body: stack reviews + booking card on tablet/mobile (beats the 7fr/4fr rule above) */
+@media (max-width: 1023px) {
+  .app .astro-body { grid-template-columns: minmax(0, 1fr); }
+  .app .book-aside { position: static; }
+}
+
+/* Bottom nav: fit every item in one row, however many the role has (was a fixed 5-column grid) */
+.app .bnav { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.app .bnav a span, .app .bnav button span { max-width: 100%; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 420px) { .app .bnav a, .app .bnav button { font-size: 10px; } }
+
+/* Language switcher (shell header) */
+.app .lang-sel{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:999px;font:500 11px/1 var(--mono,'Geist Mono',monospace);letter-spacing:.06em;padding:7px 10px;cursor:pointer;}
+.app .lang-sel:focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px;}
+.app .lang-sel option{color:#111;background:#fff;}

@@ -1,3 +1,4 @@
+import { resolveNext } from '../auth/roles.js';
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -25,13 +26,13 @@ function GoogleGlyph() {
 }
 
 export default function SignIn() {
-  const { status, startSignIn } = useAuth();
+  const { status, user, startSignIn } = useAuth();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  if (status === 'signedIn') return <Navigate to={next} replace />;
+  if (status === 'signedIn') return <Navigate to={resolveNext(user, next)} replace />;
 
   const go = async () => {
     setBusy(true);
@@ -45,6 +46,11 @@ export default function SignIn() {
   };
 
   return (
+    <div className="signin">
+    <figure className="signin-photo">
+      <img src="/space/sm/deepfield.jpg" alt="" loading="eager" decoding="async" />
+      <figcaption>Deep field · placeholder image</figcaption>
+    </figure>
     <section className="auth-card panel" aria-labelledby="signin-title">
       <p className="eyebrow">Welcome</p>
       <h1 id="signin-title" className="page-title">Sign in to ASTRA</h1>
@@ -56,5 +62,6 @@ export default function SignIn() {
       </Button>
       <p className="auth-fine">By continuing you agree that ASTRA may use your Google name, email and photo to create your account.</p>
     </section>
+    </div>
   );
 }

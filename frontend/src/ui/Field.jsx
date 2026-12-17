@@ -1,8 +1,11 @@
 import { useId } from 'react';
+import { useT } from '../i18n/LangProvider.jsx';
 
 /** Labelled field wrapper. `error` comes from fieldErrors(apiError)[name] or client validation. */
 export function Field({ label, hint, error, required, children }) {
   const id = useId();
+  const { tx } = useT();
+  label = tx(label); hint = tx(hint); error = tx(error);
   const hintId = hint ? `${id}-hint` : undefined;
   const errId = error ? `${id}-err` : undefined;
   const describedBy = [hintId, errId].filter(Boolean).join(' ') || undefined;

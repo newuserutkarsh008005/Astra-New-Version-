@@ -1,8 +1,10 @@
 import { useId, useRef } from 'react';
+import { useT } from '../i18n/LangProvider.jsx';
 
 /** WAI-ARIA tabs with arrow/Home/End keys. Controlled: value + onChange. */
 export default function Tabs({ tabs, value, onChange, label }) {
   const id = useId();
+  const { tx } = useT();
   const refs = useRef([]);
   const idx = Math.max(0, tabs.findIndex((t) => t.value === value));
   const move = (to) => {
@@ -20,7 +22,7 @@ export default function Tabs({ tabs, value, onChange, label }) {
   };
   return (
     <div className="tabs">
-      <div role="tablist" aria-label={label} className="tabs__list" onKeyDown={onKey}>
+      <div role="tablist" aria-label={tx(label)} className="tabs__list" onKeyDown={onKey}>
         {tabs.map((t, i) => (
           <button
             key={t.value}
@@ -34,7 +36,7 @@ export default function Tabs({ tabs, value, onChange, label }) {
             className="tabs__tab"
             onClick={() => onChange(t.value)}
           >
-            {t.label}
+            {tx(t.label)}
             {t.count != null && <span className="tabs__count">{t.count}</span>}
           </button>
         ))}

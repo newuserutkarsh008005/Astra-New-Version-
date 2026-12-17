@@ -12,6 +12,8 @@ export const BOOKING_STATUS = {
   CANCELLED_BY_CUSTOMER: { label: 'Cancelled', tone: 'muted' },
   CANCELLED_BY_ASTROLOGER: { label: 'Cancelled by astrologer', tone: 'error' },
   CANCELLED_BY_ADMIN: { label: 'Cancelled', tone: 'muted' },
+  ACTIVE: { label: 'Active', tone: 'ok' },
+  INACTIVE: { label: 'Inactive', tone: 'muted' },
 };
 
 export const statusMeta = (s) => BOOKING_STATUS[s] ?? { label: String(s ?? 'Unknown').replace(/_/g, ' ').toLowerCase(), tone: 'muted' };

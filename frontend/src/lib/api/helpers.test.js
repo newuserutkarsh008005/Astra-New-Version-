@@ -31,6 +31,7 @@ describe('query retry policy', () => {
   it('retries transient errors at most twice', () => {
     expect(shouldRetry(0, e({ status: 503 }))).toBe(true);
     expect(shouldRetry(2, e({ status: 503 }))).toBe(false);
+    expect(shouldRetry(0, e({ status: 503, code: 'CONFIG_MISSING' }))).toBe(false);
     expect(shouldRetry(0, e({ status: 404 }))).toBe(false);
   });
   it('honours Retry-After, capped, else backs off', () => {
@@ -53,5 +54,21 @@ describe('token store', () => {
     s.clear();
     expect(s.getAccess()).toBeNull();
     expect(s.getRefresh()).toBeNull();
+  });
+});
+
+describe('shouldRetryMutation', async () => {
+  const { shouldRetryMutation } = await import('./queryClient.js');
+  const { isConcurrentUpdate } = await import('./errors.js');
+  it('retries a 503 CONCURRENT_UPDATE exactly once', () => {
+    const err = e({ status: 503, code: 'CONCURRENT_UPDATE' });
+    expect(isConcurrentUpdate(err)).toBe(true);
+    expect(shouldRetryMutation(0, err)).toBe(true);
+    expect(shouldRetryMutation(1, err)).toBe(false);
+  });
+  it('never retries other errors', () => {
+    for (const err of [e({ status: 503 }), e({ status: 0 }), e({ status: 429 }), e({ status: 409, code: 'CONCURRENT_UPDATE' }), new Error('x')]) {
+      expect(shouldRetryMutation(0, err)).toBe(false);
+    }
   });
 });

@@ -1,0 +1,81 @@
+.photosky { position: absolute; inset: 0; overflow: hidden; background: #000; }
+.photosky__layer { position: absolute; inset: 0; opacity: 0; visibility: hidden; will-change: opacity, transform; transform-origin: 50% 50%; }
+.photosky__layer img { display: block; user-select: none; pointer-events: none; }
+
+/* Cover photographs: fill the frame, slow push-in driven by --zoom. */
+.photosky__layer--cover img {
+  width: 100%; height: 100%; object-fit: cover;
+  transform: scale(var(--zoom, 1.04)); will-change: transform;
+  filter: brightness(0.78) contrast(1.08);
+}
+
+/* Sunrise: the solar disc climbs from below the frame and warms from ember to gold. */
+.photosky__layer--sun { --rise: 0.1; }
+.photosky__layer--sun img {
+  position: absolute; left: 50%; top: 50%;
+  width: min(78vmin, 820px); height: auto; border-radius: 50%;
+  transform: translate(-50%, calc(-50% + (1 - var(--rise)) * 70vh)) scale(calc(0.85 + var(--rise) * 0.15));
+  opacity: calc(0.15 + var(--rise) * 0.85);
+  filter: brightness(calc(0.45 + var(--rise) * 0.7)) saturate(calc(1.4 - var(--rise) * 0.3)) hue-rotate(calc((1 - var(--rise)) * -12deg));
+  will-change: transform, opacity, filter;
+}
+.photosky__glow {
+  position: absolute; left: 50%; top: 50%; width: 170vmax; height: 170vmax; pointer-events: none;
+  transform: translate(-50%, calc(-50% + (1 - var(--rise)) * 70vh));
+  background: radial-gradient(circle, rgba(255, 170, 70, 0.32) 0%, rgba(200, 90, 30, 0.14) 18%, rgba(60, 20, 5, 0.06) 34%, transparent 52%);
+  opacity: var(--rise); mix-blend-mode: screen;
+}
+
+/* Moon: the full disc sits right of the copy on wide screens. */
+.photosky__layer--moon img {
+  position: absolute; top: 50%; right: 6vw; width: min(70vmin, 760px); height: auto;
+  transform: translateY(-50%) scale(var(--zoom, 1.04)); filter: brightness(0.9);
+}
+@media (max-width: 767px) {
+  .photosky__layer--moon img { right: 50%; transform: translate(50%, -50%) scale(var(--zoom, 1.04)); width: 90vw; opacity: 0.7; }
+  .photosky__layer--sun img { width: 88vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photosky__layer { transition: opacity 0.6s ease; }
+}
+
+/* Realism pass: the discs sit in real, dim star fields instead of flat black,
+   blend additively so no square edges or halos show, and every frame shares
+   one lens (vignette) and one film (grain). */
+.photosky__layer--moon img { filter: brightness(0.92) contrast(1.05) drop-shadow(0 0 40px rgba(190, 205, 230, 0.12)); }
+.photosky__layer--cover img { filter: brightness(0.74) contrast(1.1) saturate(1.05); }
+.photosky::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background:
+    radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.55) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.9; mix-blend-mode: normal;
+}
+.photosky::after { opacity: 0.28; }
+.photosky__layer--moon img,
+.photosky__layer--sun img {
+  -webkit-mask-image: radial-gradient(circle, #000 66%, transparent 71%);
+  mask-image: radial-gradient(circle, #000 66%, transparent 71%);
+}
+@media (max-width: 767px) {
+  .photosky__layer--moon img { opacity: 1; mix-blend-mode: normal; filter: brightness(0.6); }
+}
+
+/* 3D star volume sits behind every photo; dark parts of the photos let it show
+   through (screen blend), so the whole journey shares one deep space. */
+.photosky__space { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0;
+  background: radial-gradient(ellipse at 30% 40%, rgba(40, 50, 110, 0.25), transparent 60%),
+              radial-gradient(ellipse at 75% 70%, rgba(90, 30, 90, 0.18), transparent 55%), #000; }
+.photosky__layer { z-index: 1; }
+
+/* Real 3D nebula under the stars; stars canvas becomes transparent over it. */
+.photosky__nebula { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; background: #000; }
+.photosky__space { z-index: 0; background: transparent; }
+/* Feather the full-screen photos so the stars and nebula show around their edges. */
+.photosky__layer--cover img {
+  -webkit-mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 45%, transparent 100%);
+          mask-image: radial-gradient(ellipse 72% 70% at 50% 50%, #000 45%, transparent 100%);
+}
+
+/* Shift the fallback toward dark space too. */
+.photosky::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(2,3,8,0.5) 0%, rgba(2,3,8,0.85) 70%, #020308 100%); }

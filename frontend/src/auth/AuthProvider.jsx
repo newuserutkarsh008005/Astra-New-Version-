@@ -1,3 +1,4 @@
+import { resolveNext } from './roles.js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, tokens, onSessionLost, onBundle } from '../lib/api/index.js';
@@ -60,7 +61,7 @@ export function AuthProvider({ children }) {
       tokens.setBundle(bundle);
       setState({ status: 'signedIn', user: bundle.user });
       qc.setQueryData(qk.me, bundle.user);
-      return safeNext(bundle.redirectPath ?? '/home');
+      return resolveNext(bundle.user, safeNext(bundle.redirectPath ?? '/home'));
     } finally {
       session?.removeItem(BINDING_KEY);
     }
@@ -77,7 +78,29 @@ export function AuthProvider({ children }) {
     setState({ status: 'signedOut', user: null });
   }, [qc]);
 
-  const value = useMemo(() => ({ ...state, startSignIn, completeSignIn, signOut }), [state, startSignIn, completeSignIn, signOut]);
+  /** Ends the session on this device without calling the server (used after logout-all or revoking this device). */
+  const endLocal = useCallback(() => {
+    tokens.clear();
+    qc.clear();
+    setState({ status: 'signedOut', user: null });
+  }, [qc]);
+
+  /** POST /auth/logout-all. Throws on failure so the caller can show the error; the local session is kept then. */
+  const signOutEverywhere = useCallback(async () => {
+    await api.post('/auth/logout-all');
+    endLocal();
+  }, [endLocal]);
+
+  /** Replaces the signed-in user after PATCH /users/me. */
+  const setUser = useCallback((user) => {
+    setState((s) => (s.status === 'signedIn' ? { ...s, user } : s));
+    qc.setQueryData(qk.me, user);
+  }, [qc]);
+
+  const value = useMemo(
+    () => ({ ...state, startSignIn, completeSignIn, signOut, signOutEverywhere, endLocal, setUser }),
+    [state, startSignIn, completeSignIn, signOut, signOutEverywhere, endLocal, setUser],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

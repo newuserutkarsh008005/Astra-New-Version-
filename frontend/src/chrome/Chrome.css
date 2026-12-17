@@ -41,3 +41,4 @@
   .rail li + li::before { height: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .index, .rail__n { transition: none; } }
+

@@ -17,7 +17,7 @@ export const browserLock = (name, fn) =>
 export function createApiClient({ base, fetchImpl = (...a) => globalThis.fetch(...a), tokens, lock = browserLock, onSessionLost = () => {}, onBundle = () => {} }) {
   let inflight = null;
 
-  async function raw(path, { method = 'GET', body, query, signal, token } = {}) {
+  async function raw(path, { method = 'GET', body, query, signal, token, contentType } = {}) {
     if (!base || base === '/api/v1') throw new ApiError({ code: 'API_NOT_CONFIGURED', message: 'VITE_API_ORIGIN is not set' });
     let url = `${base}${path}`;
     if (query) {
@@ -27,11 +27,12 @@ export function createApiClient({ base, fetchImpl = (...a) => globalThis.fetch(.
       if (s) url += `?${s}`;
     }
     const headers = { Accept: 'application/json' };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // contentType sends `body` as-is (e.g. a PDF Blob); otherwise the body is JSON.
+    if (body !== undefined) headers['Content-Type'] = contentType ?? 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     let res;
     try {
-      res = await fetchImpl(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal, credentials: 'omit' });
+      res = await fetchImpl(url, { method, headers, body: body === undefined ? undefined : contentType ? body : JSON.stringify(body), signal, credentials: 'omit' });
     } catch (e) {
       if (e?.name === 'AbortError') throw new ApiError({ code: 'ABORTED', message: 'Request aborted' });
       throw new ApiError({ code: 'NETWORK_ERROR', message: 'Network request failed' });

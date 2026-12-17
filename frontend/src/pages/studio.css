@@ -1,0 +1,46 @@
+.studio-group { margin-block: 2rem; display: grid; gap: .75rem; }
+.studio-group h2 { font-size: 1.1rem; letter-spacing: .04em; }
+.studio-card { border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 14px; padding: 1rem 1.25rem; background: var(--surface, transparent); }
+.studio-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.studio-card > header > div { flex: 1; }
+.studio-body { display: grid; gap: 1.25rem; margin-top: 1rem; }
+.studio-main { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+.studio-chart { min-width: 0; }
+@media (min-width: 1000px) {
+  .studio-body { grid-template-columns: minmax(0, 1fr) minmax(320px, 42%); align-items: start; }
+  .studio-chart { position: sticky; top: 5rem; max-height: calc(100vh - 6rem); overflow: auto; padding: 1rem; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; }
+}
+.studio-body h3 { font-size: .95rem; margin-bottom: .5rem; }
+.studio-summary { white-space: pre-wrap; line-height: 1.6; }
+.studio-lines { font-size: .9rem; opacity: .8; padding-left: 1rem; }
+.studio-history { display: grid; gap: .75rem; padding-left: 1rem; }
+.studio-report { display: grid; gap: .75rem; }
+.studio-cal { margin-bottom: 1.5rem; }
+
+.studio-attach { display: grid; gap: .4rem; padding: .75rem; border: 1px dashed var(--line, rgba(255,255,255,.2)); border-radius: 10px; }
+.studio-attach input[type=file] { font: inherit; color: inherit; }
+
+/* Chart inside Studio: drop the full-page spacing ChartPositions uses on its own page. */
+.app .studio-chart .positions, .app .desk .positions { margin-top: 0; padding-top: 0; border-top: 0; max-width: none; }
+.app .studio-chart .positions h2, .app .desk .positions h2 { font-size: 1.25rem; line-height: 1.3; margin-bottom: .35rem; }
+.app .studio-chart .kundli, .app .desk .kundli { margin: 1rem auto 1.25rem; max-width: 380px; }
+.app .studio-chart .pos-table, .app .desk .pos-table { width: 100%; font-size: .9rem; }
+
+/* Session desk: right half beside the Meet popup. */
+.desk {
+  position: fixed; z-index: 60; top: 0; right: 0; bottom: 0; left: 50%;
+  display: flex; flex-direction: column;
+  background: var(--paper, #0b0d1a); color: var(--text, inherit);
+  border-left: 1px solid var(--line-strong, rgba(255,255,255,.18));
+  box-shadow: -24px 0 48px rgba(0,0,0,.35);
+  animation: desk-in .22s ease-out;
+}
+@keyframes desk-in { from { transform: translateX(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .desk { animation: none; } }
+@media (max-width: 900px) { .desk { left: 0; } }
+.desk__head { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.5rem; border-bottom: 1px solid var(--line, rgba(255,255,255,.12)); }
+.desk__title { flex: 1; display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.desk__eyebrow { font: 500 .7rem var(--f-mono, monospace); letter-spacing: .14em; text-transform: uppercase; opacity: .65; }
+.desk__controls { padding: .75rem 1.5rem; border-bottom: 1px solid var(--line, rgba(255,255,255,.12)); }
+.desk__body { flex: 1; overflow: auto; padding: 1rem 1.5rem 2rem; }
+body.desk-open { overflow: hidden; }

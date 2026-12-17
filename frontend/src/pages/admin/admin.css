@@ -1,0 +1,20 @@
+.admin-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin-block: 1rem; }
+.admin-stat { display: flex; flex-direction: column; align-items: flex-start; gap: .3rem; min-width: 0; padding: 1rem 1.1rem; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 14px; background: var(--surface, rgba(255,255,255,.03)); }
+.admin-stat__label { font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.admin-stat__value { display: inline-flex; align-items: center; line-height: 1.1; text-transform: capitalize; overflow-wrap: anywhere; }
+.admin-stat > .muted { font-size: .85rem; }
+.admin-stat__value { font-size: 1.6rem; margin: 0; font-variant-numeric: tabular-nums; }
+.admin-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+.admin-list { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .6rem; }
+.admin-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; align-items: center; padding: .85rem 1rem; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 12px; }
+.admin-item__main { display: grid; gap: .2rem; min-width: 0; }
+.admin-dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .4rem; background: #888; }
+.admin-dot--up { background: #3ecf8e; } .admin-dot--down { background: #e5484d; }
+.admin-dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0 0 1rem; }
+.admin-dl dt { opacity: .7; }
+
+.admin-section { margin-block-end: 1.5rem; display: grid; gap: 1rem; }
+.admin-row--between { justify-content: space-between; flex-wrap: wrap; }
+.admin-dot--wait { background: var(--muted, #999); }
+.admin-detail, .admin-refunds, .admin-form { display: grid; gap: 0.75rem; }
+.admin-refunds { margin-block-start: 1rem; }

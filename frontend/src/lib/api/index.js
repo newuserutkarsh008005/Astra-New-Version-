@@ -17,4 +17,7 @@ export const api = createApiClient({
   onBundle: (b) => bundleListeners.forEach((fn) => fn(b)),
 });
 
-export { ApiError, isApiError, fieldErrors, describeError, isRetryable } from './errors.js';
+export { ApiError, isApiError, fieldErrors, describeError, isRetryable, isConcurrentUpdate } from './errors.js';
+export { useCursorList } from './useCursorList.js';
+export { nextCursorParam, flattenPages, pageQuery } from './paging.js';
+export { useRetryAfter, retryAfterSeconds } from './rateLimit.js';

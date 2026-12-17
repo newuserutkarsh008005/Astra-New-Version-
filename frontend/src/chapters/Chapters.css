@@ -13,9 +13,11 @@
 
 /* Section lengths mirror LENGTHS in lib/rig.js. */
 .ch--creation { --len: 1.6; }
-.ch--order { --len: 2.5; justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
-.ch--guides { --len: 1.8; }
-.ch--human { --len: 1.8; justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
+.ch--light, .ch--collide, .ch--kin, .ch--cycle, .ch--change { --len: 1.3; }
+.ch--collide, .ch--cycle { justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
+.ch--order { --len: 2.2; justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
+.ch--guides { --len: 1.6; }
+.ch--human { --len: 1.6; justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
 .ch--journey { --len: 1.3; justify-content: center; text-align: center; }
 .ch--creation .ch__copy { max-width: 40rem; }
 .ch--guides .ch__title { max-width: 11ch; }
@@ -27,10 +29,11 @@
 @media (max-width: 767px) {
   .ch { padding-right: 3.25rem; }
   .ch__copy { justify-content: flex-end; padding-bottom: 18svh; }
-  .ch--order, .ch--human { justify-content: flex-start; padding-right: 3.25rem; }
+  .ch--order, .ch--human, .ch--collide, .ch--cycle { justify-content: flex-start; padding-right: 3.25rem; }
   .ch--creation { --len: 2; }
-  .ch--order { --len: 3; }
-  .ch--guide, .ch--human { --len: 2.2; }
+  .ch--order { --len: 2.6; }
+  .ch--light, .ch--collide, .ch--kin, .ch--cycle, .ch--change { --len: 1.6; }
+  .ch--guides, .ch--human { --len: 2; }
   .ch--journey { --len: 1.6; }
 }
 
@@ -41,3 +44,11 @@
   background: radial-gradient(closest-side, rgb(3 5 13 / 0.72), rgb(3 5 13 / 0.45) 60%, transparent);
   pointer-events: none;
 }
+
+.ch__credit {
+  position: absolute; left: 50%; bottom: 1.25rem; transform: translateX(-50%);
+  width: min(92vw, 40rem); margin: 0; text-align: center;
+  font-size: 0.6875rem; line-height: 1.4; color: rgba(236, 228, 210, 0.55);
+}
+
+

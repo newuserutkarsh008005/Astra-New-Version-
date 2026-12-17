@@ -4,7 +4,7 @@ import { BackSide, ShaderMaterial } from 'three';
 import { skyChapter } from './sky.js';
 
 /*
- * One sky, five moods. uC (0..4) walks the story:
+ * One sky, five moods spread across ten chapters. uC (0..9) is mapped to 0..4:
  * 0 Creation  - near-black, golden clouds curtaining the Source.
  * 1 Order     - cooler deep blue, a pale-gold ecliptic band of star dust across the sky.
  * 2 Human     - an amber dusk horizon rises from below; clouds sink low.
@@ -18,7 +18,7 @@ const frag = (octaves) => /* glsl */ `
     return mix(mix(mix(hash(i), hash(i+vec3(1,0,0)), f.x), mix(hash(i+vec3(0,1,0)), hash(i+vec3(1,1,0)), f.x), f.y),
                mix(mix(hash(i+vec3(0,0,1)), hash(i+vec3(1,0,1)), f.x), mix(hash(i+vec3(0,1,1)), hash(i+vec3(1,1,1)), f.x), f.y), f.z); }
   float fbm(vec3 p){ float v = 0.0, a = 0.5; for (int i = 0; i < ${octaves}; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }
-  float w(float i){ return clamp(1.0 - abs(uC - i), 0.0, 1.0); }
+  float w(float i){ return clamp(1.0 - abs(uC * (4.0 / 9.0) - i), 0.0, 1.0); }
   void main() {
     vec3 d = normalize(vDir);
     vec3 q = d * 2.4 + vec3(0.0, 0.0, uTime * 0.008);
@@ -64,7 +64,7 @@ const frag = (octaves) => /* glsl */ `
     vec3 gas = col0*c0*w0 + col1*c1*w1 + col2*c2*w2 + col3*c3*w3 + col4*c4*w4;
     float halo = pow(max(-d.z, 0.0), 6.0);
     sky += vec3(0.25, 0.16, 0.06) * halo * 0.35 * (1.0 - w3 * 0.6);
-    gl_FragColor = vec4(sky + gas * 0.8, 1.0);
+    gl_FragColor = vec4((sky * 0.6 + gas * 0.32) * 0.3, 1.0);
   }`;
 const vert = /* glsl */ `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 

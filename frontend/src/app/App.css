@@ -6,3 +6,9 @@
 .world__shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(11,20,48,0.6), rgba(11,20,48,0) 55%); }
 @media (max-width: 767px) { .world__shade { background: linear-gradient(0deg, rgba(11,20,48,0.75), rgba(11,20,48,0) 60%); } }
 @media (prefers-reduced-motion: reduce) { .world__still { transition: none; } }
+
+/* 3D journey: hidden until its first frame is drawn, then fades in over the photo still. */
+.world__3d { position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease; }
+.world__3d.is-ready { opacity: 1; }
+
+html, body { overflow-x: clip; }

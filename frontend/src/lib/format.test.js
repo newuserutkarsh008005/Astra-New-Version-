@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { formatPaise } from './money.js';
 import { formatDate, formatTime, formatRelative, secondsUntil } from './time.js';
-import { CONSENT_TEXT_VERSION, CONSENT_APPROVED, canSubmitConsent } from '../config/consent.js';
+import { CONSENT_TEXT_VERSION, CONSENT_APPROVED, DEV_CONSENT, canSubmitConsent } from '../config/consent.js';
 
 describe('money', () => {
   it('formats paise without computing prices', () => {
@@ -28,9 +28,10 @@ describe('time', () => {
 });
 
 describe('consent draft', () => {
-  it('is versioned and blocked until owner approval', () => {
-    expect(CONSENT_TEXT_VERSION).toBe('consent-v1');
+  it('is not approved; only a dev build may submit it, under a -dev version', () => {
     expect(CONSENT_APPROVED).toBe(false);
-    expect(canSubmitConsent()).toBe(false);
+    expect(DEV_CONSENT).toBe(import.meta.env.DEV === true);
+    expect(canSubmitConsent()).toBe(DEV_CONSENT);
+    expect(CONSENT_TEXT_VERSION).toBe(DEV_CONSENT ? 'consent-v1-dev' : 'consent-v1');
   });
 });

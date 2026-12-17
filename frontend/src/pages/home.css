@@ -1,8 +1,0 @@
-.home-account { max-width: 40rem; }
-.home-account__title { font: 500 1.5rem/1.2 var(--font-display); margin: 0 0 1rem; }
-.home-account__list { display: grid; gap: .9rem; margin: 0; }
-.home-account__list > div { display: grid; grid-template-columns: minmax(7rem, 9rem) 1fr; gap: 1rem; align-items: baseline; padding-bottom: .9rem; border-bottom: 1px solid var(--hairline); }
-.home-account__list > div:last-child { border-bottom: 0; padding-bottom: 0; }
-.home-account__list dt { color: var(--dust); font-size: .85rem; }
-.home-account__list dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 420px) { .home-account__list > div { grid-template-columns: 1fr; gap: .25rem; } }

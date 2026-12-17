@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef } from 'react';
 import Button from './Button.jsx';
+import { useT } from '../i18n/LangProvider.jsx';
 
 /** Modal built on <dialog>: native focus trap, Esc to close, inert background. */
 export default function Dialog({ open, onClose, title, children, actions, variant = 'center' }) {
   const ref = useRef(null);
   const titleId = useId();
+  const { t, tx } = useT();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -21,8 +23,8 @@ export default function Dialog({ open, onClose, title, children, actions, varian
     >
       <div className="dialog__panel">
         <header className="dialog__head">
-          <h2 id={titleId} className="dialog__title">{title}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+          <h2 id={titleId} className="dialog__title">{tx(title)}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label={t('Close')}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </header>

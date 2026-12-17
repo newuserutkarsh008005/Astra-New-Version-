@@ -21,6 +21,9 @@ export function isRetryable(error) {
   return error.status === 408 || error.status === 429 || error.status >= 500;
 }
 
+/** 503 CONCURRENT_UPDATE: the server lost an optimistic-lock race and says the request is safe to repeat. */
+export const isConcurrentUpdate = (error) => isApiError(error) && error.status === 503 && error.code === 'CONCURRENT_UPDATE';
+
 /** Maps a VALIDATION_ERROR `details` array to `{ field: message }`; the first message per field wins. */
 export function fieldErrors(error) {
   const out = {};

@@ -7,8 +7,11 @@
  * submit it as production consent. Change the text, bump the version, and flip the flag only once the
  * owner has approved the wording.
  */
-export const CONSENT_TEXT_VERSION = 'consent-v1';
 export const CONSENT_APPROVED = false;
+// Local testing only: the Vite dev server may submit the draft so the transcript/AI flow can be tested.
+// Production builds never do (import.meta.env.DEV is false there). Dev records carry a "-dev" version.
+export const DEV_CONSENT = import.meta.env?.DEV === true && !CONSENT_APPROVED;
+export const CONSENT_TEXT_VERSION = DEV_CONSENT ? 'consent-v1-dev' : 'consent-v1';
 
 export const CONSENT_TEXT = Object.freeze({
   title: 'Recording and transcription',
@@ -21,4 +24,4 @@ export const CONSENT_TEXT = Object.freeze({
 });
 
 /** True only when the copy may be sent as real consent. */
-export const canSubmitConsent = () => CONSENT_APPROVED === true && CONSENT_TEXT_VERSION.length >= 1 && CONSENT_TEXT_VERSION.length <= 40;
+export const canSubmitConsent = () => (CONSENT_APPROVED === true || DEV_CONSENT) && CONSENT_TEXT_VERSION.length >= 1 && CONSENT_TEXT_VERSION.length <= 40;

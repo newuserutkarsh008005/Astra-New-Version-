@@ -6,8 +6,8 @@ describe('chapterStarts', () => {
     const s = chapterStarts(LENGTHS.desktop);
     expect(s).toHaveLength(CHAPTERS.length);
     expect(s[0]).toBe(0);
-    expect(s[1]).toBeCloseTo((1.6 - 0.5) / 8);
-    expect(s[4]).toBeCloseTo((7.7 - 0.5) / 8);
+    expect(s[1]).toBeCloseTo((1.6 - 0.5) / 13.8);
+    expect(s[4]).toBeCloseTo((6.4 - 0.5) / 13.8);
   });
   it('is strictly increasing and within 0..1 for both layouts', () => {
     for (const l of Object.values(LENGTHS)) {
