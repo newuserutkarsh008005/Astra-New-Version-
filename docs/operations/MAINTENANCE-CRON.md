@@ -41,5 +41,5 @@ waste free-tier quota.
 - Production migrations applied (`prisma migrate deploy`).
 
 ## Checking it works
-- Admin system metrics and job status show the last maintenance run.
+- The workflow run log shows `HTTP 202`; admin job status shows queued and failed work.
 - A failed send stays queued and is retried on the next run.
