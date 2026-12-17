@@ -49,6 +49,7 @@ export const reserveSchema = z
   .object({
     startsAt: isoInstant,
     chartId: z.uuid(),
+    serviceId: z.uuid().optional(),
     consent: z
       .object({ allow: z.boolean(), textVersion: z.string().trim().min(1).max(40) })
       .strict(),
@@ -102,6 +103,9 @@ export function toBookingView(booking, { withChart = false } = {}) {
     paymentMethod: booking.paymentMethod,
     pricePaise: booking.pricePaise,
     currency: booking.currency,
+    serviceId: booking.serviceId ?? null,
+    serviceName: booking.serviceName ?? null,
+    serviceDurationMinutes: booking.serviceDurationMinutes ?? null,
     configVersion: booking.configVersion,
     rescheduleCount: booking.rescheduleCount,
     proposal: proposalView(booking),
@@ -385,6 +389,22 @@ export function createBookingService({ prisma, now = Date.now }) {
       if (owned.length !== 1) throw notFound('Birth chart not found');
       const chart = await tx.birthChart.findUnique({ where: { id: body.chartId } });
 
+      // ADR 0016: a chosen service sets the price and is snapshotted. FOR SHARE keeps it from being
+      // edited or deactivated between this check and the insert. No service = legacy flat price.
+      let service = null;
+      if (body.serviceId) {
+        const rows = await tx.$queryRaw`
+          SELECT id, name, "durationMinutes", "pricePaise", currency, active FROM services
+          WHERE id = ${body.serviceId}::uuid FOR SHARE`;
+        service = rows[0];
+        if (!service) throw notFound('Service not found');
+        if (!service.active) throw conflict('SERVICE_INACTIVE', 'This service is no longer offered');
+        const slotMinutes = Math.round((slot.endsAt - slot.startsAt) / MINUTE_MS);
+        if (service.durationMinutes > slotMinutes) {
+          throw badRequest('Service does not fit in this slot', { slotMinutes, durationMinutes: service.durationMinutes });
+        }
+      }
+
       const created = await tx.booking.create({
         data: {
           customerId: principal.userId,
@@ -395,8 +415,13 @@ export function createBookingService({ prisma, now = Date.now }) {
           status: 'PENDING_PAYMENT',
           holdExpiresAt: new Date(at.getTime() + config.holdMinutes * MINUTE_MS),
           paymentMethod: 'RAZORPAY',
-          pricePaise: config.sessionPricePaise,
-          currency: config.currency,
+          pricePaise: service ? service.pricePaise : config.sessionPricePaise,
+          currency: service ? service.currency : config.currency,
+          ...(service && {
+            serviceId: service.id,
+            serviceName: service.name,
+            serviceDurationMinutes: service.durationMinutes,
+          }),
           configVersion: config.version,
         },
       });

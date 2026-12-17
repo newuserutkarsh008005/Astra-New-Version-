@@ -372,6 +372,25 @@ model AstrologerProfile {
   @@map("astrologer_profiles")
 }
 
+// Owner: astrologers. Services the single astrologer offers (ADR 0016). Never hard-deleted:
+// "delete" sets active = false so bookings keep their FK. CHECKs live in migration SQL.
+model Service {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  description     String?
+  durationMinutes Int
+  pricePaise      Int
+  currency        String   @default("INR")
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now()) @db.Timestamptz
+  updatedAt       DateTime @updatedAt @db.Timestamptz
+
+  bookings Booking[]
+
+  @@index([active])
+  @@map("services")
+}
+
 // ─────────────────────── admin config / availability ───────────────────────
 
 // Owner: admin (read by availability, bookings, refunds). Append-only and
@@ -435,6 +454,10 @@ model Booking {
   holdExpiresAt      DateTime?     @db.Timestamptz
   paymentMethod      PaymentMethod
   pricePaise         Int // snapshot (ADR 0006)
+  // Service snapshot at booking time (ADR 0016); null for bookings made without a service.
+  serviceId              String? @db.Uuid
+  serviceName            String?
+  serviceDurationMinutes Int?
   currency           String        @default("INR")
   configVersion      Int
   rescheduleCount    Int           @default(0)
@@ -462,6 +485,7 @@ model Booking {
   customer      User                   @relation("BookingCustomer", fields: [customerId], references: [id], onDelete: Restrict)
   chart         BirthChart?            @relation(fields: [chartId], references: [id], onDelete: SetNull)
   config        AdminConfig            @relation(fields: [configVersion], references: [version], onDelete: Restrict)
+  service       Service?               @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   proposedBy    User?                  @relation("BookingProposalBy", fields: [proposedById], references: [id], onDelete: Restrict)
   statusHistory BookingStatusHistory[]
   payment       Payment?

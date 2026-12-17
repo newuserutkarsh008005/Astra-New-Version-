@@ -5,7 +5,7 @@ import { requireAuth } from '../core/middleware/require-auth.js';
 import { authRoutes, createAuthService } from '../modules/auth/index.js';
 import { rolesFor, userRoutes } from '../modules/users/index.js';
 import { createChartService, customerRoutes } from '../modules/customers/index.js';
-import { astrologerRoutes, createAstrologerService } from '../modules/astrologers/index.js';
+import { astrologerRoutes, createAstrologerService, createServiceCatalog } from '../modules/astrologers/index.js';
 import { adminRoutes, adminSystemRoutes, createModerationService, createSystemService } from '../modules/admin/index.js';
 import { availabilityRoutes, createAvailabilityService } from '../modules/availability/index.js';
 import { bookingRoutes, createBookingService, occupancy } from '../modules/bookings/index.js';
@@ -55,6 +55,7 @@ export function apiV1Routes({ config, prisma, google = null, bookings, payments 
   router.use(
     astrologerRoutes({
       astrologers: createAstrologerService({ prisma, astrologerEmails: config.auth.astrologerEmails }),
+      services: createServiceCatalog({ prisma, astrologerEmails: config.auth.astrologerEmails }),
       authenticate,
     }),
   );

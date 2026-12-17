@@ -128,6 +128,18 @@ A separate flow from sign-in (`docs/security/oauth-flows.md` §Calendar). It nee
 | GET | `/astrologer/profile` | A | — |
 | PUT | `/astrologer/profile` | A | `{ displayName (≤80), bio? (≤2000 or null), languages: string[] (1–10, unique) }` |
 
+### Services (ADR 0016)
+
+Service object: `{ id, name, description, durationMinutes, pricePaise, currency, active, createdAt, updatedAt }`.
+
+| Method | Path | Role | Body | Notes |
+|---|---|---|---|---|
+| GET | `/services` | Public | — | Active services, cheapest first |
+| GET | `/astrologer/services` | A (owner) | — | All services, including inactive ones |
+| POST | `/astrologer/services` | A (owner) | `{ name (1–80), description? (≤1000 or null), durationMinutes (15–480), pricePaise (>0) }` | 201 |
+| PATCH | `/astrologer/services/:id` | A (owner) | any non-empty subset of the POST fields | Existing bookings keep their snapshot |
+| DELETE | `/astrologer/services/:id` | A (owner) | — | Deactivates (`active: false`); the row is kept |
+
 ## 5. Availability
 
 | Method | Path | Role | Input | Notes |
@@ -145,6 +157,7 @@ A separate flow from sign-in (`docs/security/oauth-flows.md` §Calendar). It nee
 ```json
 { "id", "customerId", "chartId", "startsAt", "endsAt", "status", "holdExpiresAt", "paymentMethod",
   "pricePaise", "currency", "configVersion", "rescheduleCount",
+  "serviceId": string | null, "serviceName": string | null, "serviceDurationMinutes": number | null,
   "proposal": { "startsAt", "endsAt", "expiresAt" } | null, "paymentId": string | null,
   "confirmedAt", "expiredAt", "cancelledAt", "cancellationReason", "createdAt" }
 ```
@@ -169,7 +182,7 @@ A separate flow from sign-in (`docs/security/oauth-flows.md` §Calendar). It nee
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| POST | `/bookings` | `{ startsAt, chartId, consent: { allow, textVersion } }` | 201. Holds the slot until `holdExpiresAt`; pay before then. |
+| POST | `/bookings` | `{ startsAt, chartId, serviceId?, consent: { allow, textVersion } }` | 201. Holds the slot until `holdExpiresAt`; pay before then. With `serviceId` the price comes from the service and its name and duration are snapshotted; 404 unknown service, 409 `SERVICE_INACTIVE`, 400 if the service is longer than the slot. |
 | GET | `/bookings` | — | Newest first, `meta.nextCursor` |
 | GET | `/bookings/:bookingId` | — | Includes `chartSnapshot` |
 | POST | `/bookings/:bookingId/abandon` | — | Releases an unpaid hold |

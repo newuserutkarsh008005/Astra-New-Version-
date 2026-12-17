@@ -92,6 +92,7 @@ Phase 5 wrote the booking queries; it added no index and no migration. How each 
 | `reports(consultationId, version)` unique | Report versioning (D-26) |
 | `reports.pdfObjectId` unique | One report per PDF object |
 | `reports.attachmentObjectId` unique | One report per attachment object |
+| `services(active)` | `GET /services`: `WHERE active = true ORDER BY pricePaise, name` |
 
 ## Files, reviews, notifications, admin (owner: storage, reviews, notifications, admin)
 
@@ -108,7 +109,8 @@ Phase 5 wrote the booking queries; it added no index and no migration. How each 
 | `notification_deliveries(status, nextAttemptAt)` | Delivery retry worker |
 | `admin_actions(targetType, targetId)` | Audit trail of one entity |
 | `admin_actions(createdAt)` | Admin audit log, newest first |
+| `services(active)` | `GET /services`: active services, cheapest first (ADR 0016) |
 
 ## Foreign keys without their own index
 
-PostgreSQL does not index FK columns automatically. FKs that are never used in a WHERE or JOIN, and whose parent row is never deleted (all are `Restrict` on rows that are only anonymised), are left unindexed on purpose. Examples: `bookings.chartId`, `bookings.configVersion`, `bookings.proposedById`, `slot_blocks.createdById`, `booking_status_history.actorId`, `credit_ledger_entries.actorId`, `reviews.hiddenById`. Add an index when a query starts filtering on one of them.
+PostgreSQL does not index FK columns automatically. FKs that are never used in a WHERE or JOIN, and whose parent row is never deleted (all are `Restrict` on rows that are only anonymised), are left unindexed on purpose. Examples: `bookings.chartId`, `bookings.configVersion`, `bookings.proposedById`, `slot_blocks.createdById`, `booking_status_history.actorId`, `credit_ledger_entries.actorId`, `reviews.hiddenById`, `bookings.serviceId`. Add an index when a query starts filtering on one of them.

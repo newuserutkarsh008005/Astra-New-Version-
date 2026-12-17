@@ -314,19 +314,23 @@ Table `bookings`. Owner: bookings. Slots are computed, not stored (ADR 0005). Th
 | `cancelledAt` | DateTime (Timestamptz) | yes |  |  |
 | `cancellationReason` | String | yes |  |  |
 | `completedAt` | DateTime (Timestamptz) | yes |  |  |
+| `serviceId` | String (Uuid) | yes |  | Booked service (ADR 0016) |
+| `serviceName` | String | yes |  | Snapshot of the service name at reservation |
+| `serviceDurationMinutes` | Int | yes |  | Snapshot of the service duration |
 | `createdAt` | DateTime (Timestamptz) | no | now() |  |
 | `updatedAt` | DateTime (Timestamptz) | no |  |  |
 
 Relations:
 
 - `customerId` → User (`customer`), required, on delete **Restrict**
+- `serviceId` → Service (`service`), optional, on delete **Restrict**
 - `chartId` → BirthChart (`chart`), optional, on delete **SetNull**
 - `configVersion` → AdminConfig (`config`), required, on delete **Restrict**
 - `proposedById` → User (`proposedBy`), optional, on delete **Restrict**
 
 Indexes and keys: `@@index([customerId, startsAt(sort: Desc)])`, `@@index([status, holdExpiresAt])`, `@@index([status, endsAt])`, `@@index([startsAt])`
 
-Raw constraints: `bookings_time_order`, `bookings_price_nonneg`, `bookings_currency_code`, `bookings_reschedule_count_nonneg`, `bookings_hold_when_pending`, `bookings_proposal_complete`, `bookings_no_show_complete`, `booking_no_overlap`
+Raw constraints: `bookings_time_order`, `bookings_price_nonneg`, `bookings_currency_code`, `bookings_reschedule_count_nonneg`, `bookings_hold_when_pending`, `bookings_proposal_complete`, `bookings_no_show_complete`, `bookings_service_snapshot`, `booking_no_overlap`
 
 ### BookingStatusHistory
 
@@ -916,6 +920,26 @@ Relations:
 
 Indexes and keys: `@@index([targetType, targetId])`, `@@index([createdAt])`
 
+### Service
+
+Owner: astrologers. Services the owner astrologer offers (ADR 0016). Never hard-deleted; deactivated with `active = false`.
+
+| Field | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | String (Uuid) | no | uuid |  |
+| `name` | String | no |  | 1–80 chars, not blank |
+| `description` | String | yes |  | ≤1000 chars |
+| `durationMinutes` | Int | no |  | 15–480; must fit in the slot when booked |
+| `pricePaise` | Int | no |  | > 0 |
+| `currency` | String | no | INR |  |
+| `active` | Boolean | no | true |  |
+| `createdAt` | DateTime (Timestamptz) | no | now() |  |
+| `updatedAt` | DateTime (Timestamptz) | no |  |  |
+
+Indexes and keys: `@@index([active])`
+
+Raw constraints: `services_duration_range`, `services_price_positive`, `services_name_not_blank`
+
 ## Enums
 
 | Enum | Values |
@@ -1028,6 +1052,10 @@ Integration tests for them live in `test/database/integrity.test.js` and `test/d
 | `stored_objects_size_nonneg` | `stored_objects` | `"sizeBytes" IS NULL OR "sizeBytes" >= 0` |
 | `reviews_rating_range` | `reviews` | `"rating" BETWEEN 1 AND 5` |
 | `notification_deliveries_attempts_nonneg` | `notification_deliveries` | `"attempts" >= 0` |
+| `services_duration_range` | `services` | `"durationMinutes" BETWEEN 15 AND 480` |
+| `services_price_positive` | `services` | `"pricePaise" > 0` |
+| `services_name_not_blank` | `services` | `length(btrim("name")) > 0` |
+| `bookings_service_snapshot` | `bookings` | `serviceId`, `serviceName`, `serviceDurationMinutes` all null or all set |
 
 Trigger behaviour:
 

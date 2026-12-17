@@ -97,3 +97,9 @@ Admin access to sensitive customer data will write an audit event (`audit-events
 |---|---|---|---|
 | `PUT /reports/:id/attachment` | no (403) | yes, before release | no (403) |
 | Download the attachment URL | own released report | yes | per the existing report download rules |
+
+## Services (ADR 0016)
+| Action | Public | CUSTOMER | ASTROLOGER (owner) | ADMIN |
+|---|---|---|---|---|
+| `GET /services` (active only) | yes | yes | yes | yes |
+| `GET/POST /astrologer/services`, `PATCH/DELETE /astrologer/services/:id` | no (401) | no (403) | yes | no (403) |
