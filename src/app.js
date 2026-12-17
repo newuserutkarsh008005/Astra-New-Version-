@@ -83,7 +83,7 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   const emailMailer = mailer !== undefined
     ? mailer
     : config.email?.configured ? createBrevoMailer({ apiKey: config.email.apiKey, from: config.email.from }) : null;
-  const notifications = prisma ? createNotificationService({ prisma, mailer: emailMailer, now, logger }) : null;
+  const notifications = prisma ? createNotificationService({ prisma, mailer: emailMailer, now, logger, appUrl: config.corsOrigins?.[0] ?? null }) : null;
   // Raw body for signature verification: must come before express.json().
   app.use(paymentWebhookRoutes({ payments, limiter: limiters.webhook }));
 

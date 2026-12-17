@@ -31,6 +31,13 @@ describe('Brevo mailer', () => {
     assert.deepEqual(body.to, [{ email: TO }]);
     assert.equal(body.subject, 'Hello');
     assert.equal(body.textContent, 'Body');
+    assert.equal(body.htmlContent, undefined);
+  });
+
+  it('sends htmlContent when html is given', async () => {
+    const { impl, calls } = fakeFetch({ status: 201, body: { messageId: 'm' } });
+    await mailer(impl).send({ to: TO, subject: 's', text: 't', html: '<p>t</p>' });
+    assert.equal(JSON.parse(calls[0].init.body).htmlContent, '<p>t</p>');
   });
 
   it('maps 429 and 402 to a quota error (deferred, not failed)', async () => {

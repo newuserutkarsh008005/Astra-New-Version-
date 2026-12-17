@@ -1,5 +1,5 @@
 // Brevo transactional email adapter (ADR 0017). Plain fetch, no SDK dependency.
-// Implements the notifications mailer interface: send({ to, subject, text }) -> { id }.
+// Implements the notifications mailer interface: send({ to, subject, text, html? }) -> { id }.
 // Normalised errors:
 //   EmailQuotaError (err.quota = true): 429 or 402. The daily free-tier quota is used up; the
 //     delivery is deferred (DEFERRED_QUOTA) and retried later.
@@ -33,14 +33,14 @@ export function createBrevoMailer({ apiKey, from, fromName = 'ASTRA', fetchImpl 
   if (!apiKey || !from) throw new Error('Brevo API key and sender address are required');
 
   return {
-    async send({ to, subject, text }) {
+    async send({ to, subject, text, html }) {
       if (!to) throw new EmailSendError('recipient has no email address', { retryable: false });
       let res;
       try {
         res = await fetchImpl(`${baseUrl}/smtp/email`, {
           method: 'POST',
           headers: { 'api-key': apiKey, 'content-type': 'application/json', accept: 'application/json' },
-          body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text }),
+          body: JSON.stringify({ sender: { email: from, name: fromName }, to: [{ email: to }], subject, textContent: text, ...(html ? { htmlContent: html } : {}) }),
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (err) {

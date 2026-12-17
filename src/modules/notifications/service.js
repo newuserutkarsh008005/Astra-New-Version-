@@ -2,6 +2,7 @@
 // Reads outbox rows without changing their status (other consumers own dispatch); idempotent per
 // NotificationDelivery.idempotencyKey. Emails carry no summary text or birth details.
 import { notFound } from '../../core/errors/app-error.js';
+import { renderEmail } from './email-template.js';
 
 export const TEMPLATES = Object.freeze({
   'booking.confirmed': { title: 'Booking confirmed', body: 'Your consultation booking is confirmed.' },
@@ -11,9 +12,10 @@ export const TEMPLATES = Object.freeze({
 });
 export const MAX_EMAIL_ATTEMPTS = 5;
 export const SCAN_WINDOW_MS = 7 * 24 * 3600 * 1000;
+const BOOKING_EMAIL_FIELDS = Object.freeze({ id: true, startsAt: true, endsAt: true, proposedStartsAt: true, proposedEndsAt: true, serviceName: true, serviceDurationMinutes: true, pricePaise: true, currency: true });
 const backoff = (attempts) => Math.min(60_000 * 2 ** attempts, 6 * 3600 * 1000);
 
-export function createNotificationService({ prisma, mailer = null, now = Date.now, logger, batch = 50 }) {
+export function createNotificationService({ prisma, mailer = null, now = Date.now, logger, batch = 50, appUrl = null }) {
   const at = () => new Date(now());
 
   async function fanOut() {
@@ -66,10 +68,12 @@ export function createNotificationService({ prisma, mailer = null, now = Date.no
         data: { attempts: d.attempts + 1, nextAttemptAt: new Date(now() + backoff(d.attempts)) },
       });
       if (count !== 1) continue;
-      const user = await prisma.user.findUnique({ where: { id: d.recipientId }, select: { email: true } });
-      const t = TEMPLATES[d.templateKey];
+      const user = await prisma.user.findUnique({ where: { id: d.recipientId }, select: { email: true, displayName: true, timezone: true } });
+      const event = await prisma.outboxEvent.findUnique({ where: { id: d.eventId }, select: { aggregateId: true } });
+      const booking = event ? await prisma.booking.findUnique({ where: { id: event.aggregateId }, select: BOOKING_EMAIL_FIELDS }) : null;
       try {
-        const out = await mailer.send({ to: user.email, subject: `ASTRA: ${t.title}`, text: `${t.body}\n\nOpen the app for details.` });
+        const msg = renderEmail(d.templateKey, { name: user?.displayName, timezone: user?.timezone }, booking, { appUrl });
+        const out = await mailer.send({ to: user?.email, ...msg });
         await prisma.notificationDelivery.update({ where: { id: d.id }, data: { status: 'SENT', sentAt: at(), providerMessageId: out?.id ?? null, lastError: null } });
         sent += 1;
       } catch (err) {
