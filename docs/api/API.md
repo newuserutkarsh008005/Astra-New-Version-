@@ -95,7 +95,7 @@ Role legend: **Public** = no token · **Any** = any signed-in user · **C** = CU
 **Computed chart** (calculated on request, not stored; ADR 0014):
 
 - Fields: `{ calcVersion: "astro-1", zodiac: "SIDEREAL", ayanamsa: { name: "LAHIRI", degrees }, houseSystem: "WHOLE_SIGN", birthTimeKnown, utcInstant, ascendant, houses, planets[9], notes[] }`.
-- Each planet: `{ body, longitude, sign, signDegree, nakshatra, pada, retrograde, house? }`. Rahu and Ketu use the mean node.
+- Each planet: `{ name, longitude, sign, degreeInSign, nakshatra, pada, retrograde, house? }`. Rahu and Ketu use the mean node.
 - Unknown birth time: positions are calculated for local noon, and `ascendant`, `houses` and `planet.house` are left out or `null`. The Moon may be off by about 6°.
 - Errors: 409 `CHART_INCOMPLETE` if latitude, longitude or timezone is missing; 422 if the timezone is invalid; 404 if the chart is not yours.
 
@@ -124,7 +124,7 @@ Role legend: **Public** = no token · **Any** = any signed-in user · **C** = CU
 ```json
 { "id", "customerId", "chartId", "startsAt", "endsAt", "status", "holdExpiresAt", "paymentMethod",
   "pricePaise", "currency", "configVersion", "rescheduleCount",
-  "proposal": { "startsAt", "endsAt", "expiresAt" } | null,
+  "proposal": { "startsAt", "endsAt", "expiresAt" } | null, "paymentId": string | null,
   "confirmedAt", "expiredAt", "cancelledAt", "cancellationReason", "createdAt" }
 ```
 
@@ -277,6 +277,17 @@ AI summaries are generated after a session ends, but only with AI_PROCESSING con
 | POST | `/admin/users/:userId/reactivate` | `{ reason? }` | — |
 
 ---
+
+## 10. Frontend clarifications (2026-12-17)
+
+- **Booking `paymentId`:** `null` until checkout creates a payment (one payment per booking). Present on all booking lists, `GET /bookings/:id` (customer), the astrologer get and the admin get; not on mutation responses. Use it for the admin refund routes.
+- **Booking lists:** `?status=` takes one booking status. `chartSnapshot` appears only on single-booking views and the astrologer list.
+- **Cancel** returns the booking view plus `refundPercent`. **Propose / accept / decline** return the booking view with `proposal`.
+- **Payments:** a bad signature returns `INVALID_SIGNATURE`. No `Idempotency-Key` header is read anywhere.
+- **Sessions:** `[{ id, ip, userAgent, createdAt, lastUsedAt, expiresAt, current }]`.
+- **`GET /consultations`:** no filters or cursor; at most 50, newest `startsAt` first.
+- **Intelligence:** `{ consultationId, transcriptStatus, processing | null, summary | null, insights[] }`. Customer history: `{ customerId, timeline[], otherInsights[] }`.
+- **Booking config:** `timezone, slotTimes[{start,end}], windowStartDays, windowEndDays, holdMinutes, rescheduleMinHours, refundPolicy{tiers[{minHours,percent}]}, sessionPricePaise, currency, reminderOffsetMinutes`. Admin PATCH accepts any subset and requires `reason`.
 
 ## End-to-end customer journey
 
