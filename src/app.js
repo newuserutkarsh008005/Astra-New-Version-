@@ -77,7 +77,7 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   const objectStore = storage !== undefined ? storage : config.supabase?.url && config.supabase?.serviceRoleKey
     ? createSupabaseStorage({ url: config.supabase.url, serviceRoleKey: config.supabase.serviceRoleKey })
     : null;
-  const reports = prisma ? createReportService({ prisma, storage: objectStore, now, logger }) : null;
+  const reports = prisma ? createReportService({ prisma, storage: objectStore, now, logger, ownerEmail: config.auth?.astrologerEmails?.[0] ?? null }) : null;
   const notifications = prisma ? createNotificationService({ prisma, mailer, now, logger }) : null;
   // Raw body for signature verification: must come before express.json().
   app.use(paymentWebhookRoutes({ payments, limiter: limiters.webhook }));

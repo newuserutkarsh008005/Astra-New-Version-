@@ -91,3 +91,9 @@ Notes on Phase 5 rows:
 | Recordings, AI insights (Phases 8–9) | own only, per consent | assigned to them | read, audited |
 
 Admin access to sensitive customer data will write an audit event (`audit-events.md`).
+
+## Report attachment (ADR 0015)
+| Action | CUSTOMER | ASTROLOGER (owner) | ADMIN |
+|---|---|---|---|
+| `PUT /reports/:id/attachment` | no (403) | yes, before release | no (403) |
+| Download the attachment URL | own released report | yes | per the existing report download rules |

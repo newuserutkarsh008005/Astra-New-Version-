@@ -843,20 +843,23 @@ model ConsultationInsight {
 
 // Owner: reports. Versioned; a correction creates a new version (D-26).
 model Report {
-  id             String       @id @default(uuid()) @db.Uuid
-  consultationId String       @db.Uuid
-  version        Int
-  status         ReportStatus @default(DRAFT)
-  content        Json
-  pdfObjectId    String?      @unique @db.Uuid
-  approvedById   String?      @db.Uuid
-  approvedAt     DateTime?    @db.Timestamptz
-  releasedAt     DateTime?    @db.Timestamptz
-  createdAt      DateTime     @default(now()) @db.Timestamptz
-  updatedAt      DateTime     @updatedAt @db.Timestamptz
+  id                 String       @id @default(uuid()) @db.Uuid
+  consultationId     String       @db.Uuid
+  version            Int
+  status             ReportStatus @default(DRAFT)
+  content            Json
+  pdfObjectId        String?      @unique @db.Uuid
+  // Owner-uploaded PDF released together with the generated report (ADR 0015).
+  attachmentObjectId String?      @unique @db.Uuid
+  approvedById       String?      @db.Uuid
+  approvedAt         DateTime?    @db.Timestamptz
+  releasedAt         DateTime?    @db.Timestamptz
+  createdAt          DateTime     @default(now()) @db.Timestamptz
+  updatedAt          DateTime     @updatedAt @db.Timestamptz
 
   consultation Consultation  @relation(fields: [consultationId], references: [id], onDelete: Restrict)
-  pdf          StoredObject? @relation(fields: [pdfObjectId], references: [id], onDelete: Restrict)
+  pdf          StoredObject? @relation("ReportPdf", fields: [pdfObjectId], references: [id], onDelete: Restrict)
+  attachment   StoredObject? @relation("ReportAttachment", fields: [attachmentObjectId], references: [id], onDelete: Restrict)
   approvedBy   User?         @relation(fields: [approvedById], references: [id], onDelete: Restrict)
 
   @@unique([consultationId, version])
@@ -880,7 +883,8 @@ model StoredObject {
   createdAt      DateTime      @default(now()) @db.Timestamptz
 
   owner             User?               @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  report            Report?
+  report            Report?             @relation("ReportPdf")
+  reportAttachment  Report?             @relation("ReportAttachment")
   astrologerProfile AstrologerProfile?
   accessLogs        DocumentAccessLog[]
 

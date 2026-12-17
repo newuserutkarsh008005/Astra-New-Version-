@@ -58,6 +58,52 @@ describe('Phase 9', needsDb, () => {
     assert.equal((await caught(() => createReportService({ prisma }).release(STAFF(staff), d.id))).statusCode, 503);
   });
 
+  it('reports: owner attachment is released together with the generated PDF', async () => {
+    const { user, b } = await booking('CONFIRMED');
+    const owner = await createUser(prisma, { email: 'owner@example.test' });
+    const c = await prisma.consultation.create({ data: { bookingId: b.id, transcriptStatus: 'COLLECTING' } });
+    const storage = fakeStorage();
+    const svc = createReportService({ prisma, storage, ownerEmail: 'owner@example.test' });
+    const OWNER = { roles: ['ASTROLOGER'], userId: owner.id, email: 'owner@example.test' };
+    const pdf = Buffer.from('%PDF-1.4 test');
+    const d = await svc.createDraft(OWNER, c.id);
+    assert.equal((await caught(() => svc.uploadAttachment({ ...OWNER, email: 'x@example.test' }, d.id, pdf, 'application/pdf'))).statusCode, 403);
+    assert.equal((await caught(() => svc.uploadAttachment(OWNER, d.id, Buffer.from('hello'), 'application/pdf'))).statusCode, 400);
+    assert.equal((await caught(() => svc.uploadAttachment(OWNER, d.id, pdf, 'text/plain'))).statusCode, 400);
+    assert.equal((await caught(() => svc.uploadAttachment(OWNER, d.id, Buffer.concat([pdf, Buffer.alloc(10 * 1024 * 1024)]), 'application/pdf'))).statusCode, 400);
+    assert.equal((await caught(() => createReportService({ prisma, ownerEmail: 'owner@example.test' }).uploadAttachment(OWNER, d.id, pdf, 'application/pdf'))).statusCode, 503);
+    await svc.uploadAttachment(OWNER, d.id, Buffer.from('%PDF-1.4 first'), 'application/pdf');
+    const up = await svc.uploadAttachment(OWNER, d.id, pdf, 'application/pdf');
+    assert.equal(up.hasAttachment, true);
+    assert.equal(await prisma.storedObject.count({ where: { uploadStatus: 'DELETED' } }), 1);
+    await svc.approve(OWNER, d.id);
+    const r = await svc.release(OWNER, d.id);
+    assert.equal(r.status, 'RELEASED');
+    assert.equal(r.hasPdf && r.hasAttachment, true);
+    const dl = await svc.download(CUST(user), d.id);
+    assert.ok(dl.url && dl.attachmentUrl);
+    assert.equal(await prisma.documentAccessLog.count(), 2);
+    const att = await prisma.storedObject.findFirst({ where: { uploadStatus: 'UPLOADED', objectKey: { contains: 'attachment' } } });
+    assert.equal(att.ownerId, user.id);
+    assert.equal((await caught(() => svc.uploadAttachment(OWNER, d.id, pdf, 'application/pdf'))).statusCode, 409);
+  });
+
+  it('reports: release refuses when the attachment is no longer available', async () => {
+    const { b } = await booking('CONFIRMED');
+    const owner = await createUser(prisma, { email: 'owner@example.test' });
+    const c = await prisma.consultation.create({ data: { bookingId: b.id, transcriptStatus: 'COLLECTING' } });
+    const svc = createReportService({ prisma, storage: fakeStorage(), ownerEmail: 'owner@example.test' });
+    const OWNER = { roles: ['ASTROLOGER'], userId: owner.id, email: 'owner@example.test' };
+    const d = await svc.createDraft(OWNER, c.id);
+    await svc.uploadAttachment(OWNER, d.id, Buffer.from('%PDF-1.4'), 'application/pdf');
+    await svc.approve(OWNER, d.id);
+    await prisma.storedObject.updateMany({ data: { uploadStatus: 'DELETED' } });
+    assert.equal((await caught(() => svc.release(OWNER, d.id))).statusCode, 409);
+    const after = await prisma.report.findUnique({ where: { id: d.id } });
+    assert.equal(after.status, 'APPROVED');
+    assert.equal(after.pdfObjectId, null);
+  });
+
   it('notifications: outbox fan-out is idempotent; email send, quota deferral', async () => {
     const { user, b } = await booking('CONFIRMED');
     await prisma.outboxEvent.create({ data: { eventType: 'booking.confirmed', aggregateType: 'BOOKING', aggregateId: b.id, payload: {} } });

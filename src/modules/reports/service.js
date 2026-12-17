@@ -2,7 +2,7 @@
 // PDF upload happens outside any transaction; signed URLs are never logged.
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { conflict, notFound, serviceUnavailable } from '../../core/errors/app-error.js';
+import { badRequest, conflict, forbidden, notFound, serviceUnavailable } from '../../core/errors/app-error.js';
 import { AUDIT_EVENTS, recordAudit } from '../auth/index.js';
 import { renderPdf } from './pdf.js';
 
@@ -15,11 +15,19 @@ export const reportContentSchema = z
 
 const view = (r) => ({
   id: r.id, consultationId: r.consultationId, version: r.version, status: r.status, content: r.content,
-  hasPdf: Boolean(r.pdfObjectId), approvedAt: r.approvedAt, releasedAt: r.releasedAt, createdAt: r.createdAt,
+  hasPdf: Boolean(r.pdfObjectId), hasAttachment: Boolean(r.attachmentObjectId), approvedAt: r.approvedAt, releasedAt: r.releasedAt, createdAt: r.createdAt,
 });
 
-export function createReportService({ prisma, storage = null, now = Date.now, logger }) {
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+export function createReportService({ prisma, storage = null, now = Date.now, logger, ownerEmail = null }) {
   const at = () => new Date(now());
+
+  function requireOwner(principal) {
+    if (!ownerEmail || !principal.roles?.includes('ASTROLOGER') || principal.email !== ownerEmail) {
+      throw forbidden('Only the owner astrologer can upload report files');
+    }
+  }
 
   async function consultationFor(principal, consultationId) {
     const c = await prisma.consultation.findUnique({ where: { id: consultationId }, include: { booking: { select: { customerId: true } } } });
@@ -90,10 +98,48 @@ export function createReportService({ prisma, storage = null, now = Date.now, lo
           create: { bucket: storage.bucket, objectKey: key, purpose: 'REPORT_PDF', mimeType: 'application/pdf', sizeBytes: pdf.length, checksumSha256, ownerId: customerId, uploadStatus: 'UPLOADED' },
           update: { sizeBytes: pdf.length, checksumSha256, uploadStatus: 'UPLOADED' },
         });
-        const { count } = await tx.report.updateMany({ where: { id, status: 'APPROVED' }, data: { status: 'RELEASED', releasedAt: at(), pdfObjectId: obj.id } });
-        if (count !== 1) throw conflict('REPORT_STATE', 'Report is not APPROVED');
+        // Guarded on the attachment seen at read time: a concurrent re-upload makes this a 409, never a mismatched pair.
+        const { count } = await tx.report.updateMany({
+          where: { id, status: 'APPROVED', attachmentObjectId: r.attachmentObjectId },
+          data: { status: 'RELEASED', releasedAt: at(), pdfObjectId: obj.id },
+        });
+        if (count !== 1) throw conflict('REPORT_STATE', 'Report changed while releasing; retry');
+        if (r.attachmentObjectId) {
+          const att = await tx.storedObject.updateMany({ where: { id: r.attachmentObjectId, uploadStatus: 'UPLOADED' }, data: { ownerId: customerId } });
+          if (att.count !== 1) throw conflict('REPORT_ATTACHMENT', 'Uploaded file is not available');
+        }
       });
       logger?.info({ reportId: id }, 'report released');
+      return view(await loadReport(id));
+    },
+
+    /** Owner astrologer attaches a PDF to a DRAFT/APPROVED report; replaces any previous attachment. */
+    async uploadAttachment(principal, id, body, contentType) {
+      requireOwner(principal);
+      if (!storage) throw serviceUnavailable('Report storage is not configured');
+      if (!/^application\/pdf\b/i.test(contentType ?? '')) throw badRequest('Content-Type must be application/pdf');
+      if (!Buffer.isBuffer(body) || body.length === 0) throw badRequest('PDF body is required');
+      if (body.length > MAX_ATTACHMENT_BYTES) throw badRequest('PDF exceeds the size limit');
+      if (body.subarray(0, 5).toString('latin1') !== '%PDF-') throw badRequest('File is not a PDF');
+      const r = await loadReport(id);
+      if (r.status === 'RELEASED') throw conflict('REPORT_STATE', 'Report is already RELEASED');
+      const checksumSha256 = createHash('sha256').update(body).digest('hex');
+      const key = `reports/${r.consultationId}/${r.id}-attachment-${checksumSha256.slice(0, 16)}.pdf`;
+      await storage.upload({ key, body, contentType: 'application/pdf' }); // outside any transaction
+      await prisma.$transaction(async (tx) => {
+        const obj = await tx.storedObject.upsert({
+          where: { bucket_objectKey: { bucket: storage.bucket, objectKey: key } },
+          create: { bucket: storage.bucket, objectKey: key, purpose: 'REPORT_PDF', mimeType: 'application/pdf', sizeBytes: body.length, checksumSha256, ownerId: principal.userId, uploadStatus: 'UPLOADED' },
+          update: { sizeBytes: body.length, checksumSha256, uploadStatus: 'UPLOADED', deletedAt: null },
+        });
+        if (obj.id === r.attachmentObjectId) return;
+        const { count } = await tx.report.updateMany({ where: { id, status: { in: ['DRAFT', 'APPROVED'] } }, data: { attachmentObjectId: obj.id } });
+        if (count !== 1) throw conflict('REPORT_STATE', 'Report is already RELEASED');
+        if (r.attachmentObjectId) {
+          await tx.storedObject.update({ where: { id: r.attachmentObjectId }, data: { uploadStatus: 'DELETED', deletedAt: at() } });
+        }
+      });
+      logger?.info({ reportId: id }, 'report attachment uploaded');
       return view(await loadReport(id));
     },
 
@@ -112,10 +158,16 @@ export function createReportService({ prisma, storage = null, now = Date.now, lo
       const obj = await prisma.storedObject.findUnique({ where: { id: r.pdfObjectId } });
       const url = await storage.signedUrl({ key: obj.objectKey, expiresInSeconds: 300 });
       await prisma.documentAccessLog.create({ data: { objectId: obj.id, userId: principal.userId, action: 'DOWNLOAD', ip: info.ip ?? null } });
+      let attachmentUrl = null;
+      if (r.attachmentObjectId) {
+        const att = await prisma.storedObject.findUnique({ where: { id: r.attachmentObjectId } });
+        attachmentUrl = await storage.signedUrl({ key: att.objectKey, expiresInSeconds: 300 });
+        await prisma.documentAccessLog.create({ data: { objectId: att.id, userId: principal.userId, action: 'DOWNLOAD', ip: info.ip ?? null } });
+      }
       if (principal.roles.includes('ADMIN')) {
         await recordAudit(prisma, { event: AUDIT_EVENTS.ADMIN_CONSULTATION_ACCESS, userId: principal.userId, ...info, metadata: { reportId: id } });
       }
-      return { url, expiresInSeconds: 300 };
+      return { url, attachmentUrl, expiresInSeconds: 300 };
     },
   };
 }

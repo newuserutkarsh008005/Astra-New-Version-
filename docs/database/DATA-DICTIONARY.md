@@ -733,6 +733,7 @@ Table `reports`. Owner: reports. Versioned; a correction creates a new version (
 | `status` | ReportStatus | no | DRAFT |  |
 | `content` | Json | no |  |  |
 | `pdfObjectId` | String (Uuid) | yes |  | unique |
+| `attachmentObjectId` | String (Uuid) | yes |  | unique (owner-uploaded PDF, ADR 0015) |
 | `approvedById` | String (Uuid) | yes |  |  |
 | `approvedAt` | DateTime (Timestamptz) | yes |  |  |
 | `releasedAt` | DateTime (Timestamptz) | yes |  |  |
@@ -743,6 +744,7 @@ Relations:
 
 - `consultationId` → Consultation (`consultation`), required, on delete **Restrict**
 - `pdfObjectId` → StoredObject (`pdf`), optional, on delete **Restrict**
+- `attachmentObjectId` → StoredObject (`attachment`), optional, on delete **Restrict**
 - `approvedById` → User (`approvedBy`), optional, on delete **Restrict**
 
 Indexes and keys: `@@unique([consultationId, version])`

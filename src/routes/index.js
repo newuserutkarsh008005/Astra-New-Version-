@@ -82,7 +82,7 @@ export function apiV1Routes({ config, prisma, google = null, bookings, payments 
     }),
   );
   router.use(intelligenceRoutes({ intelligence: intelligence ?? createIntelligenceService({ prisma, now }), authenticate }));
-  router.use(reportRoutes({ reports: reports ?? createReportService({ prisma, now }), authenticate }));
+  router.use(reportRoutes({ reports: reports ?? createReportService({ prisma, now, ownerEmail: config?.auth?.astrologerEmails?.[0] ?? null }), authenticate }));
   router.use(notificationRoutes({ notifications: notifications ?? createNotificationService({ prisma, now }), authenticate }));
   router.use(reviewRoutes({ reviews: createReviewService({ prisma, now }), authenticate }));
   router.use(analyticsRoutes({ analytics: createAnalyticsService({ prisma }), authenticate }));

@@ -283,7 +283,8 @@ AI summaries are generated after a session ends, but only with AI_PROCESSING con
 ## 8b. Reports, notifications, reviews, analytics (Phase 9)
 
 - Astrologer: `POST /consultations/:id/reports` (new draft version), `PATCH /reports/:id`, `POST /reports/:id/approve`, `POST /reports/:id/release` (503 when storage is not configured)
-- `GET /consultations/:id/reports` (a customer sees only RELEASED reports), `GET /reports/:id/download` returns `{url, expiresInSeconds: 300}`
+- Owner astrologer only: `PUT /reports/:id/attachment`. The raw body is a PDF (`Content-Type: application/pdf`, starts with `%PDF-`, at most 10 MB), sent before release. A new upload replaces the old one. Errors: 400 for a bad type, signature or size; 403 if the caller is not the owner; 409 if the report is already released; 503 if storage is not configured. Release hands over the generated PDF and the attachment together, or neither (409 `REPORT_ATTACHMENT`).
+- `GET /consultations/:id/reports` (a customer sees only RELEASED reports), `GET /reports/:id/download` returns `{url, attachmentUrl, expiresInSeconds: 300}` (`attachmentUrl` is null when there is no attachment). Report views include `hasAttachment`
 - `GET /me/notifications`, `POST /me/notifications/:id/read`
 - `GET /reviews` (public), `POST /bookings/:id/review` `{rating 1-5, comment?}`, `POST /reviews/:id/report`
 - `GET /admin/reviews/reported`, `POST /admin/reviews/:id/hide|unhide` `{reason}`

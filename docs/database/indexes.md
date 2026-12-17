@@ -91,6 +91,7 @@ Phase 5 wrote the booking queries; it added no index and no migration. How each 
 | `consultation_summaries(consultationId)` | Summary of one consultation |
 | `reports(consultationId, version)` unique | Report versioning (D-26) |
 | `reports.pdfObjectId` unique | One report per PDF object |
+| `reports.attachmentObjectId` unique | One report per attachment object |
 
 ## Files, reviews, notifications, admin (owner: storage, reviews, notifications, admin)
 
