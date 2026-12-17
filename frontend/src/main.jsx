@@ -14,6 +14,7 @@ import Router from './app/Router.jsx';
 import { createQueryClient } from './lib/api/queryClient.js';
 import { AuthProvider } from './auth/AuthProvider.jsx';
 import { ToastProvider } from './ui/Toast.jsx';
+import AppPrompts from './components/AppPrompts.jsx';
 
 const queryClient = createQueryClient();
 
@@ -24,6 +25,7 @@ createRoot(document.getElementById('root')).render(
         <AuthProvider>
           <ToastProvider>
             <Router />
+            <AppPrompts />
           </ToastProvider>
         </AuthProvider>
       </QueryClientProvider>

@@ -1,0 +1,26 @@
+.app-prompts {
+  position: fixed; z-index: 90; left: 50%; transform: translateX(-50%);
+  top: calc(12px + env(safe-area-inset-top));
+  display: grid; gap: 8px; width: min(30rem, calc(100vw - 24px)); pointer-events: none;
+}
+.app-prompt {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px;
+  padding: 10px 10px 10px 16px; border-radius: 14px;
+  background: rgba(10, 16, 34, 0.94); color: var(--ivory);
+  border: 1px solid var(--hairline); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  font: 500 14px/1.4 var(--font-sans); backdrop-filter: blur(10px);
+  animation: app-prompt-in .35s var(--ease-out);
+}
+.app-prompt > span { flex: 1; }
+.app-prompt--offline { justify-content: center; text-align: center; padding: 8px 14px; color: var(--champagne); }
+.app-prompt__go {
+  flex: none; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer;
+  background: var(--champagne); color: var(--deep-cosmos); font: 600 13px/1 var(--font-sans);
+}
+.app-prompt__x {
+  flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; cursor: pointer;
+  background: transparent; color: var(--dust); font-size: 20px; line-height: 1;
+}
+.app-prompt__go:focus-visible, .app-prompt__x:focus-visible { outline: 2px solid var(--champagne); outline-offset: 2px; }
+@keyframes app-prompt-in { from { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .app-prompt { animation: none; } }
