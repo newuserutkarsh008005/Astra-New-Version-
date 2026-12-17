@@ -85,14 +85,21 @@ export function createApp({ config, logger, db, prisma, google = null, limiters 
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   app.use(healthRoutes({ db, logger }));
+  let runMaintenance = null;
   if (bookings) {
     const tasks = [async () => ({ consultations: await consultations.runMaintenance() })];
     tasks.push(async () => ({ intelligence: await intelligence.runMaintenance() }));
     tasks.push(async () => ({ notifications: await notifications.runMaintenance() }));
     if (payments) tasks.push(async () => ({ payments: await payments.runMaintenance() }));
     app.use(maintenanceRoutes({ secret: config.maintenanceCronSecret, bookings, tasks, limiter: limiters.maintenance }));
+    // Same task list for the admin-authenticated trigger (POST /api/v1/admin/system/maintenance).
+    runMaintenance = async () => {
+      const result = { ...(await bookings.runMaintenance()) };
+      for (const task of tasks) Object.assign(result, await task());
+      return result;
+    };
   }
-  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, consultations, intelligence, reports, notifications, limiters, now }));
+  app.use('/api/v1', limiters.api, apiV1Routes({ config, prisma, google, bookings, payments, consultations, intelligence, reports, notifications, runMaintenance, limiters, now }));
   extraRoutes?.(app);
 
   app.use(notFoundHandler());

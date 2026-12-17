@@ -297,6 +297,16 @@ AI summaries are generated after a session ends, but only with AI_PROCESSING con
 | POST | `/admin/users/:userId/suspend` | `{ reason }` | Returns 409: `CANNOT_MODERATE_SELF`, `PROTECTED_ACCOUNT`, `INVALID_STATUS_TRANSITION` |
 | POST | `/admin/users/:userId/reactivate` | `{ reason? }` | — |
 
+### System monitoring and maintenance (AD)
+
+Uses the admin's own access token. The cron secret is never needed in the browser.
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/admin/system/metrics` | — | `{ at, uptimeSeconds, database: { ok, latencyMs }, memory: { rssBytes, heapUsedBytes }, users: [{ role, status, count }], bookingsByStatus }`. `role` is the stored role; allow-listed admins are stored as their base role |
+| GET | `/admin/system/jobs` | — | `{ outbox, aiJobs, notificationDeliveries }`, each `{ byStatus, recentFailures }` (latest 20 `FAILED` rows, error text cut to 200 characters) |
+| POST | `/admin/system/maintenance` | — | 202 with the same result as the cron run. Rate limit 10/min. Every run, success or failure, writes an `admin_actions` row (`MAINTENANCE_RUN`, target `SYSTEM`). 503 `SERVICE_UNAVAILABLE` if maintenance is not wired |
+
 ---
 
 ## 10. Frontend clarifications (2026-12-17)

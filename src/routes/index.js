@@ -6,7 +6,7 @@ import { authRoutes, createAuthService } from '../modules/auth/index.js';
 import { rolesFor, userRoutes } from '../modules/users/index.js';
 import { createChartService, customerRoutes } from '../modules/customers/index.js';
 import { astrologerRoutes, createAstrologerService } from '../modules/astrologers/index.js';
-import { adminRoutes, createModerationService } from '../modules/admin/index.js';
+import { adminRoutes, adminSystemRoutes, createModerationService, createSystemService } from '../modules/admin/index.js';
 import { availabilityRoutes, createAvailabilityService } from '../modules/availability/index.js';
 import { bookingRoutes, createBookingService, occupancy } from '../modules/bookings/index.js';
 import { paymentRoutes } from '../modules/payments/index.js';
@@ -40,7 +40,7 @@ export function createLimiters({ now } = {}) {
  * @param {ReturnType<typeof createLimiters>} [deps.limiters]
  * @param {() => number} [deps.now]
  */
-export function apiV1Routes({ config, prisma, google = null, bookings, payments = null, consultations = null, intelligence = null, reports = null, notifications = null, limiters = createLimiters(), now = Date.now } = {}) {
+export function apiV1Routes({ config, prisma, google = null, bookings, payments = null, consultations = null, intelligence = null, reports = null, notifications = null, runMaintenance = null, limiters = createLimiters(), now = Date.now } = {}) {
   const router = Router();
   if (!prisma) return router;
   const bookingService = bookings ?? createBookingService({ prisma, now });
@@ -62,6 +62,13 @@ export function apiV1Routes({ config, prisma, google = null, bookings, payments 
     adminRoutes({
       moderation: createModerationService({ prisma, adminEmails: config.auth.adminEmails, now }),
       authenticate,
+    }),
+  );
+  router.use(
+    adminSystemRoutes({
+      system: createSystemService({ prisma, runMaintenance, now }),
+      authenticate,
+      limiter: limiters.maintenance,
     }),
   );
   router.use(availabilityRoutes({ availability: createAvailabilityService({ prisma, occupancy, now }), authenticate }));

@@ -43,6 +43,9 @@ Status: **Implemented and tested** for the routes that exist up to Phase 5. Late
 | `GET /admin/users` | access token | `ADMIN` | All users; the admin view excludes birth details, phone numbers and provider ids | `api` |
 | `POST /admin/users/:userId/suspend` | access token | `ADMIN` | Any user except the caller (409 `CANNOT_MODERATE_SELF`) and allow-listed admins (409 `PROTECTED_ACCOUNT`). Revokes all the user's sessions. Writes `admin_actions` and `USER_SUSPENDED` in the same transaction | `api` |
 | `POST /admin/users/:userId/reactivate` | access token | `ADMIN` | A `SUSPENDED` user only. Old sessions stay revoked; the user signs in again. Writes `admin_actions` and `USER_REACTIVATED` | `api` |
+| `GET /admin/system/metrics` | access token | `ADMIN` | Aggregate counts only, no personal data. Not audited | `api` |
+| `GET /admin/system/jobs` | access token | `ADMIN` | Status counts plus the latest failed rows (ids, event or template key, clipped error). Not audited | `api` |
+| `POST /admin/system/maintenance` | access token | `ADMIN` | Runs the same idempotent tasks as `/internal/maintenance/run`. Writes `admin_actions` (`MAINTENANCE_RUN`) for every run, success or failure | `maintenance` |
 | `GET /availability/slots`, `GET /availability/config` | none | — | Public: bookable slots inside the booking window (taken and blocked slots are marked, never who holds them) and the current configuration. 503 `CONFIG_MISSING` until an admin sets one | `api` |
 | `POST /admin/config` | access token | `ADMIN` | Creates the next configuration version. Writes `admin_actions` (`CONFIG_CHANGED`) and the `CONFIG_CHANGED` audit event in the same transaction | `api` |
 | `GET`, `POST /availability/blocks`, `DELETE /availability/blocks/:blockId` | access token | `ASTROLOGER` or `ADMIN` | Single astrologer, so the schedule is shared. Blocking a time a booking holds → 409 `SLOT_HAS_BOOKINGS`; an unknown or removed block → 404 | `api` |
