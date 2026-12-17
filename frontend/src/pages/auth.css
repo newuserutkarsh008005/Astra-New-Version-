@@ -1,0 +1,4 @@
+.auth-card { max-width: 30rem; margin: clamp(1rem, 6vh, 4rem) auto 0; display: grid; gap: 1.1rem; }
+.auth-card .page-title { font-size: clamp(2rem, 7vw, 2.8rem); }
+.auth-google { background: var(--celestial-white); }
+.auth-fine { font-size: .78rem; color: var(--dust); margin: 0; line-height: 1.5; }

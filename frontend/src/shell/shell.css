@@ -1,0 +1,43 @@
+.shell { min-height: 100dvh; display: flex; flex-direction: column; background: var(--deep-cosmos); position: relative; isolation: isolate; }
+/* Restrained ambient sky: CSS only, no WebGL on app pages. */
+.shell__sky { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(34, 56, 107, .55), transparent 60%),
+    radial-gradient(40rem 30rem at -10% 110%, rgba(156, 107, 60, .18), transparent 60%),
+    var(--deep-cosmos); }
+.shell__sky::after { content: ''; position: absolute; inset: 0; opacity: .5;
+  background-image: radial-gradient(1px 1px at 12% 22%, var(--ivory) 50%, transparent 51%), radial-gradient(1px 1px at 68% 14%, var(--champagne) 50%, transparent 51%), radial-gradient(1px 1px at 42% 64%, var(--ivory) 50%, transparent 51%), radial-gradient(1px 1px at 88% 52%, var(--ivory) 50%, transparent 51%), radial-gradient(1px 1px at 24% 86%, var(--champagne) 50%, transparent 51%);
+  background-size: 420px 420px; }
+.shell__bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1.5rem; height: var(--nav-h); padding: 0 var(--gutter); background: rgba(3, 5, 13, .72); backdrop-filter: blur(12px); border-bottom: 1px solid var(--hairline); }
+.shell__mark { display: inline-flex; align-items: center; gap: .55rem; color: var(--ivory); text-decoration: none; font: 500 1.35rem/1 var(--font-display); letter-spacing: .28em; }
+.shell__mark svg { width: 22px; height: 22px; fill: none; stroke: var(--champagne); stroke-width: 1.2; }
+.shell__mark .fill { fill: var(--champagne); }
+.shell__nav { display: none; gap: .25rem; }
+.shell__link { position: relative; padding: .6rem .9rem; min-height: 44px; display: inline-flex; align-items: center; color: var(--dust); text-decoration: none; font-size: .92rem; font-weight: 600; border-radius: 999px; }
+.shell__link:hover { color: var(--ivory); }
+.shell__link.active { color: var(--ivory); background: rgba(230, 207, 156, .08); }
+.shell__end { margin-left: auto; display: flex; align-items: center; gap: .5rem; }
+.shell__who { display: inline-flex; align-items: center; gap: .6rem; font-size: .9rem; }
+.shell__who small { color: var(--dust); }
+.shell__name, .shell__out { display: none; }
+.shell__avatar { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--cosmic-blue); color: var(--champagne); font-weight: 700; object-fit: cover; border: 1px solid var(--hairline); flex: none; }
+.shell__main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3rem) var(--gutter) 4rem; outline: none; }
+.shell__page { animation: page-in .5s var(--ease-out) both; }
+.shell__foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1.5rem; padding: 1.4rem var(--gutter); border-top: 1px solid var(--hairline); color: var(--dust); font-size: .8rem; }
+.shell__drawer { display: grid; gap: 1.5rem; }
+.shell__dnav { display: grid; gap: .25rem; }
+.shell__dnav .shell__link { padding: .8rem 1rem; }
+@media (min-width: 768px) {
+  .shell__nav, .shell__out { display: flex; }
+  .shell__burger { display: none; }
+}
+@media (min-width: 1024px) { .shell__name { display: inline; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .shell__page { animation: none; } }
+
+/* Page typography shared by app pages */
+.page-head { display: grid; gap: .6rem; margin-bottom: 2rem; }
+.eyebrow { font-size: .75rem; letter-spacing: .22em; text-transform: uppercase; color: var(--champagne); font-weight: 600; margin: 0; }
+.page-title { font: 400 clamp(2.1rem, 6vw, 3.4rem)/1.05 var(--font-display); margin: 0; color: var(--celestial-white); text-wrap: balance; }
+.page-lede { color: var(--dust); max-width: 52ch; line-height: 1.65; margin: 0; }
+.panel { background: var(--surface); border: 1px solid var(--hairline); border-radius: 20px; padding: clamp(1.25rem, 3vw, 1.75rem); }

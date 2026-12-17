@@ -1,0 +1,8 @@
+.world { position: fixed; inset: 0; z-index: 0; background: var(--deep-cosmos); }
+.world canvas { display: block; }
+.world__still { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 1.2s var(--ease-out); }
+.world__still.is-hidden { opacity: 0; }
+/* Keeps copy legible over the brightest parts of the scene. */
+.world__shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(11,20,48,0.6), rgba(11,20,48,0) 55%); }
+@media (max-width: 767px) { .world__shade { background: linear-gradient(0deg, rgba(11,20,48,0.75), rgba(11,20,48,0) 60%); } }
+@media (prefers-reduced-motion: reduce) { .world__still { transition: none; } }

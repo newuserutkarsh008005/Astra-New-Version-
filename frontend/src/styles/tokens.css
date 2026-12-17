@@ -1,0 +1,33 @@
+:root {
+  /* V3 palette: midnight to dawn. Gold is reserved for revelations. */
+  --deep-cosmos: #03050d;
+  --midnight: #0a1022;
+  --cosmic-blue: #22386b;
+  --dawn: #e9b98a;
+  --amber: #d99a4e;
+  --bronze: #9c6b3c;
+  --metallic-gold: #c9a15a;
+  --champagne: #e6cf9c;
+  --ivory: #f5eddc;
+  --celestial-white: #fff8ec;
+  --dust: #a9adbf;
+  --hairline: rgba(230, 207, 156, 0.22);
+
+  /* Legacy aliases used by base styles. */
+  --void: var(--deep-cosmos);
+  --starlight: var(--ivory);
+
+  --font-display: 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Manrope Variable', 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* 1.25 scale */
+  --step--1: 0.8rem;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.5625rem;
+
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --nav-h: 4.5rem;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -1,0 +1,43 @@
+.story { position: relative; z-index: 1; }
+.ch { position: relative; display: flex; min-height: calc(var(--len) * 100svh); padding: 0 var(--gutter); }
+.ch__copy { position: sticky; top: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.25rem; height: 100svh; max-width: 34rem; }
+.ch__n { margin: 0; font: 400 0.7rem/1 var(--font-mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--champagne); }
+.ch__title { margin: 0; font: 300 clamp(2.5rem, 5.2vw, 4.75rem)/1.02 var(--font-display); letter-spacing: -0.01em; text-wrap: balance; }
+.ch__body { margin: 0; max-width: 28rem; color: rgba(245, 237, 220, 0.8); font-size: 1.05rem; line-height: 1.65; }
+.ch__cta {
+  align-self: flex-start; margin-top: 0.75rem; padding: 0.9rem 0; text-decoration: none;
+  font: 400 0.75rem/1 var(--font-mono); letter-spacing: 0.22em; text-transform: uppercase; color: var(--champagne);
+  border-bottom: 1px solid var(--champagne);
+}
+.ch__cue { position: absolute; left: 50%; bottom: 2rem; margin: 0; transform: translateX(-50%); font: 400 0.65rem/1 var(--font-mono); letter-spacing: 0.3em; text-transform: uppercase; color: var(--dust); }
+
+/* Section lengths mirror LENGTHS in lib/rig.js. */
+.ch--creation { --len: 1.6; }
+.ch--order { --len: 2.5; justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
+.ch--guides { --len: 1.8; }
+.ch--human { --len: 1.8; justify-content: flex-end; padding-right: calc(var(--gutter) + 3.5rem); }
+.ch--journey { --len: 1.3; justify-content: center; text-align: center; }
+.ch--creation .ch__copy { max-width: 40rem; }
+.ch--guides .ch__title { max-width: 11ch; }
+.ch--journey .ch__copy { align-items: center; justify-content: flex-end; padding-bottom: 16svh; }
+.ch--journey .ch__cta { align-self: center; }
+.ch--journey .ch__body { margin-inline: auto; }
+.ch--human .ch__title { max-width: 14ch; }
+
+@media (max-width: 767px) {
+  .ch { padding-right: 3.25rem; }
+  .ch__copy { justify-content: flex-end; padding-bottom: 18svh; }
+  .ch--order, .ch--human { justify-content: flex-start; padding-right: 3.25rem; }
+  .ch--creation { --len: 2; }
+  .ch--order { --len: 3; }
+  .ch--guide, .ch--human { --len: 2.2; }
+  .ch--journey { --len: 1.6; }
+}
+
+/* Dawn sits behind the closing copy: a soft scrim keeps it legible. */
+.ch--journey .ch__copy { position: relative; isolation: isolate; }
+.ch--journey .ch__copy::before {
+  content: ""; position: absolute; z-index: -1; inset: -12% -18%;
+  background: radial-gradient(closest-side, rgb(3 5 13 / 0.72), rgb(3 5 13 / 0.45) 60%, transparent);
+  pointer-events: none;
+}
