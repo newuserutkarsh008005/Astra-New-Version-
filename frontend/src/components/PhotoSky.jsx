@@ -7,7 +7,7 @@ import './PhotoSky.css';
 
 // Real photographs, one per chapter (credits in the closing chapter).
 const PHOTOS = [
-  { src: '/photos/sun.jpg', kind: 'sun' },
+  { src: '/photos/sun.webp', kind: 'sun' },
   { src: '/space/sm/tarantula.jpg', kind: 'cover' },
   { src: '/photos/pillars.jpg', kind: 'cover' },
   { src: '/space/sm/quintet.jpg', kind: 'cover' },
