@@ -44,14 +44,18 @@ export default function PhotoSky({ starts, reducedMotion }) {
         // distance; d > 0 the camera passes through it and it swells away.
         const d = clamp(c - i, -1, 1);
         const w = d < 0 ? clamp(1 + d * 1.4, 0, 1) : clamp(1 - d * 1.25, 0, 1);
+        const vis = w > 0.001;
+        const prev = el._v;
+        if (!vis && prev === false) return; // hidden and already parked: no style writes
+        el._v = vis;
         el.style.opacity = w.toFixed(3);
-        el.style.visibility = w > 0.001 ? 'visible' : 'hidden';
+        el.style.visibility = vis ? 'visible' : 'hidden';
+        if (!vis) return;
         if (!reducedMotion) {
           const ease = d < 0 ? -((-d) ** 1.6) : d ** 1.6;
           const scale = d < 0 ? 1 + ease * 0.45 : 1 + ease * 1.6;
           const y = d < 0 ? -ease * 6 : -ease * 4;
           el.style.transform = `translate3d(0, ${y.toFixed(2)}vh, 0) scale(${scale.toFixed(4)})`;
-          el.style.filter = d > 0.05 ? `blur(${(d * 10).toFixed(1)}px)` : '';
         }
         if (i === 0) {
           const e = 1 - (1 - rise) ** 3;

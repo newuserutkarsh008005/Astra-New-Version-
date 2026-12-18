@@ -52,3 +52,12 @@
 }
 
 
+
+/* Warm, cozy voice: candlelit cream instead of cool white, soft glow, and
+   handwritten-feeling italic labels in place of mono caps. Landing only. */
+.story { --ember: #f2c48d; --cream: #fbeedb; }
+.ch__title { color: var(--cream); font-weight: 400; text-shadow: 0 0 28px rgb(242 160 90 / 0.22), 0 2px 18px rgb(20 8 0 / 0.45); }
+.ch__body { color: rgb(250 232 210 / 0.86); font-size: 1.1rem; line-height: 1.75; text-shadow: 0 1px 12px rgb(20 8 0 / 0.5); }
+.ch__n { font: italic 400 1.15rem/1.1 var(--font-display); letter-spacing: 0.02em; text-transform: none; color: var(--ember); }
+.ch__cta { font: italic 500 1.2rem/1 var(--font-display); letter-spacing: 0.02em; text-transform: none; color: var(--ember); border-bottom-color: rgb(242 196 141 / 0.6); }
+.ch__cue { color: rgb(242 196 141 / 0.7); }

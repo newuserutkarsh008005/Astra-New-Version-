@@ -40,6 +40,9 @@ export default function DeepSpace({ reducedMotion }) {
       last = cam;
       ctx.clearRect(0, 0, w, h);
       const f = Math.max(w, h) * 0.6, cx = w / 2, cy = h / 2;
+      // Bucket by colour and alpha so the frame is a handful of draw calls, not one per star.
+      const buckets = new Map();
+      const streak = speed > 2;
       for (const s of stars) {
         let z = (s.z - cam) % DEPTH;
         if (z <= 0) z += DEPTH;
@@ -50,19 +53,28 @@ export default function DeepSpace({ reducedMotion }) {
         const r = Math.max(0.3, near * 2.2);
         const a = Math.min(1, near * 1.4) * s.b;
         const col = s.t < 0.75 ? '255,255,255' : s.t < 0.92 ? '170,200,255' : '255,210,160';
-        if (speed > 2 && near > 0.3) {
-          // Streak toward the vanishing point, longer when nearer and faster.
+        const isStreak = streak && near > 0.3;
+        const key = `${isStreak ? 's' : 'd'}${col},${(Math.round(a * 8) / 8).toFixed(3)}`;
+        let b = buckets.get(key);
+        if (!b) { b = []; buckets.set(key, b); }
+        if (isStreak) {
           const k2 = f / (z + speed * 2);
-          ctx.strokeStyle = `rgba(${col},${a})`;
-          ctx.lineWidth = r;
+          b.push(px, py, cx + s.x * k2, cy + s.y * k2, r);
+        } else b.push(px, py, r);
+      }
+      ctx.lineCap = 'round';
+      for (const [key, b] of buckets) {
+        const style = `rgba(${key.slice(1)})`;
+        if (key[0] === 's') {
+          ctx.strokeStyle = style;
+          ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.moveTo(px, py);
-          ctx.lineTo(cx + s.x * k2, cy + s.y * k2);
+          for (let i = 0; i < b.length; i += 5) { ctx.moveTo(b[i], b[i + 1]); ctx.lineTo(b[i + 2], b[i + 3]); }
           ctx.stroke();
         } else {
-          ctx.fillStyle = `rgba(${col},${a})`;
+          ctx.fillStyle = style;
           ctx.beginPath();
-          ctx.arc(px, py, r, 0, Math.PI * 2);
+          for (let i = 0; i < b.length; i += 3) { const r = b[i + 2]; ctx.rect(b[i] - r, b[i + 1] - r, r * 2, r * 2); }
           ctx.fill();
         }
       }

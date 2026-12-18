@@ -22,7 +22,7 @@ const frag = (layers) => /* glsl */ `
       float depth = float(i) + 1.0;
       // Each layer is a slice of gas at a different distance; nearer slices are bigger and move faster.
       vec3 p = vec3(uv * (3.0 / depth) * 2.2, uZ / depth + depth * 7.3 + uTime * 0.01);
-      float d = fbm(p + fbm(p * 1.7));
+      float d = fbm(p + noise(p * 1.7));
       d = smoothstep(0.45, 0.95, d);
       vec3 tint = mix(vec3(0.20, 0.25, 0.65), vec3(0.55, 0.18, 0.45), fract(depth * 0.37));
       tint = mix(tint, vec3(0.75, 0.50, 0.25), smoothstep(0.6, 1.0, fbm(p * 0.6 + 3.0)) * 0.6);
@@ -51,7 +51,7 @@ export default function NebulaSky({ reducedMotion }) {
     const material = new ShaderMaterial({
       uniforms,
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: frag(mobile ? 2 : 4),
+      fragmentShader: frag(mobile ? 2 : 3),
       depthTest: false,
       depthWrite: false,
     });
@@ -68,14 +68,18 @@ export default function NebulaSky({ reducedMotion }) {
 
     let raf = 0;
     let z = 0;
+    let frame = 0;
     const tick = () => {
-      z += (scroll.progress * 6 - z) * 0.08;
-      uniforms.uZ.value = z;
-      if (!reducedMotion) uniforms.uTime.value += 1;
-      renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
+      const dz = scroll.progress * 6 - z;
+      z += dz * 0.08;
+      // Gas drifts slowly: when the camera is nearly still, redraw every 3rd frame only.
+      if (Math.abs(dz) < 0.002 && frame++ % 3 !== 0) return;
+      uniforms.uZ.value = z;
+      if (!reducedMotion) uniforms.uTime.value += 3;
+      renderer.render(scene, camera);
     };
-    tick();
+    raf = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(raf);
