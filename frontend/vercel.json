@@ -7,7 +7,7 @@
   ],
   "headers": [
     {
-      "source": "/(photos|space|textures)/(.*)",
+      "source": "/(photos|space|textures|m)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

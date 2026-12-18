@@ -31,7 +31,7 @@ export default defineConfig({
       workbox: {
         // App code and styles only; fonts, photos and textures use the normal HTTP cache.
         globPatterns: ['**/*.{js,css,html,svg}', 'icons/*.png'],
-        globIgnores: ['**/photos/**', '**/space/**', '**/textures/**'],
+        globIgnores: ['**/photos/**', '**/space/**', '**/textures/**', '**/m/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],

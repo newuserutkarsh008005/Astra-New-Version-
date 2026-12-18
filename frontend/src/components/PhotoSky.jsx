@@ -5,6 +5,10 @@ import DeepSpace from './DeepSpace.jsx';
 import NebulaSky from './NebulaSky.jsx';
 import './PhotoSky.css';
 
+const MOBILE = typeof window !== 'undefined' && window.innerWidth < 768;
+// Phones get 720–900px copies: big photos decode slowly and eat GPU memory there.
+const phone = (src) => (MOBILE ? `/m/${src.split('/').pop().replace('.webp', '.jpg')}` : src);
+
 // Real photographs, one per chapter (credits in the closing chapter).
 const PHOTOS = [
   { src: '/photos/sun.webp', kind: 'sun' },
@@ -30,8 +34,12 @@ export default function PhotoSky({ starts, reducedMotion }) {
     let c = 0;
     let rise = reducedMotion ? 1 : 0.1;
     let first = true;
+    let lastP = -1;
     const tick = () => {
+      raf = requestAnimationFrame(tick);
       const p = scroll.progress;
+      if (!first && p === lastP && Math.abs(c - chapterBlend(p, starts)) < 0.0005 && (reducedMotion || Math.abs(rise - clamp(0.1 + (p / (starts[1] * 0.55)) * 0.9, 0, 1)) < 0.0005)) return;
+      lastP = p;
       const target = chapterBlend(p, starts);
       const r = reducedMotion ? 1 : clamp(0.1 + (p / (starts[1] * 0.55)) * 0.9, 0, 1);
       const k = first || reducedMotion ? 1 : 0.12;
@@ -65,7 +73,6 @@ export default function PhotoSky({ starts, reducedMotion }) {
           el.style.setProperty('--zoom', (1.04 + (c - i + 1) * 0.04).toFixed(4));
         }
       });
-      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -73,11 +80,11 @@ export default function PhotoSky({ starts, reducedMotion }) {
 
   return (
     <div className="photosky">
-      <NebulaSky reducedMotion={reducedMotion} />
+      {!MOBILE && <NebulaSky reducedMotion={reducedMotion} />}
       <DeepSpace reducedMotion={reducedMotion} />
       {PHOTOS.map((ph, i) => (
         <div key={ph.src} ref={(el) => (refs.current[i] = el)} className={`photosky__layer photosky__layer--${ph.kind}`}>
-          <img src={ph.src} alt="" decoding="async" fetchpriority={i === 0 ? 'high' : 'low'} loading={i < 2 ? 'eager' : 'lazy'} />
+          <img src={phone(ph.src)} alt="" decoding="async" fetchpriority={i === 0 ? 'high' : 'low'} loading={i < 2 ? 'eager' : 'lazy'} />
           {ph.kind === 'sun' && <div className="photosky__glow" />}
         </div>
       ))}

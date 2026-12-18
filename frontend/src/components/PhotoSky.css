@@ -79,3 +79,9 @@
 
 /* Shift the fallback toward dark space too. */
 .photosky::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(2,3,8,0.5) 0%, rgba(2,3,8,0.85) 70%, #020308 100%); }
+
+/* Phones: full-screen masks on moving layers are re-rasterised every frame; a plain vignette is cheap. */
+@media (max-width: 767px) {
+  .photosky__layer--cover img { -webkit-mask-image: none; mask-image: none; }
+  .photosky__layer--sun img { will-change: transform, opacity; }
+}

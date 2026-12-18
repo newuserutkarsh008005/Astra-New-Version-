@@ -5,7 +5,7 @@
 export const TIERS = {
   high: { name: 'high', stars: 6000, asteroids: 900, dpr: 2, nebulaOctaves: 5, pointer: true },
   mid: { name: 'mid', stars: 3200, asteroids: 450, dpr: 1.5, nebulaOctaves: 4, pointer: true },
-  low: { name: 'low', stars: 1400, asteroids: 160, dpr: 1.25, nebulaOctaves: 3, pointer: false },
+  low: { name: 'low', stars: 900, asteroids: 80, dpr: 1, nebulaOctaves: 2, pointer: false },
 };
 
 export function pickTier({ width, cores = 4, memory = 4, coarsePointer = false, saveData = false }) {

@@ -12,7 +12,7 @@ import './App.css';
 export default function App() {
   const device = useMemo(() => {
     const s = readDeviceSignals();
-    return { reducedMotion: s.reducedMotion, tier: pickTier(s), world: shouldLoadWorld({ ...s, webgl: hasWebGL() }) };
+    return { reducedMotion: s.reducedMotion, tier: pickTier(s), world: s.width >= 768 && shouldLoadWorld({ ...s, webgl: hasWebGL() }) };
   }, []);
   const layout = useMemo(() => (window.innerWidth < 768 ? 'mobile' : 'desktop'), []);
   const starts = useMemo(() => chapterStarts(LENGTHS[layout]), [layout]);

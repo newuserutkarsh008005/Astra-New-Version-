@@ -14,7 +14,8 @@ export default function DeepSpace({ reducedMotion }) {
     const ctx = cv.getContext('2d');
     const DEPTH = 1000;
     let w = 0, h = 0, dpr = 1, raf;
-    const n = window.innerWidth < 768 ? 700 : 1400;
+    const mobile = window.innerWidth < 768;
+    const n = mobile ? 350 : 1400;
     const stars = Array.from({ length: n }, () => ({
       x: (Math.random() - 0.5) * 2400,
       y: (Math.random() - 0.5) * 2400,
@@ -23,7 +24,7 @@ export default function DeepSpace({ reducedMotion }) {
       b: 0.5 + Math.random() * 0.5,
     }));
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = mobile ? 1 : Math.min(window.devicePixelRatio || 1, 2);
       w = cv.clientWidth; h = cv.clientHeight;
       cv.width = w * dpr; cv.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

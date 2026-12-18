@@ -61,3 +61,8 @@
 .ch__n { font: italic 400 1.15rem/1.1 var(--font-display); letter-spacing: 0.02em; text-transform: none; color: var(--ember); }
 .ch__cta { font: italic 500 1.2rem/1 var(--font-display); letter-spacing: 0.02em; text-transform: none; color: var(--ember); border-bottom-color: rgb(242 196 141 / 0.6); }
 .ch__cue { color: rgb(242 196 141 / 0.7); }
+/* Phones: blurred text shadows on scroll-animated headlines cost repaints; keep a tight one. */
+@media (max-width: 767px) {
+  .ch__title, .ch__body { text-shadow: 0 1px 6px rgb(20 8 0 / 0.55); }
+  .ch__copy > * { will-change: transform, opacity; }
+}
