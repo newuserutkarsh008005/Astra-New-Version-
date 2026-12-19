@@ -3,7 +3,7 @@ import { scrollToId } from '../lib/scroll.js';
 import './Chrome.css';
 
 /** Minimal persistent interface: sigil and Book. Transparent at all scroll positions. */
-export default function Chrome() {
+export default function Chrome({ sound }) {
   const toTop = (e) => {
     e.preventDefault();
     scrollToId('creation');
@@ -16,6 +16,13 @@ export default function Chrome() {
         <span>ASTRA</span>
       </a>
       <div className="chrome__right">
+        {sound?.available && (
+          <button type="button" className={`chrome__sound${sound.enabled ? ' is-on' : ''}`} onClick={sound.toggle}
+            aria-pressed={sound.enabled} aria-label={sound.enabled ? 'Mute ambient music' : 'Play ambient music'}>
+            <span /><span /><span /><span />
+            {!sound.enabled && <em className="chrome__sound-hint">Sound</em>}
+          </button>
+        )}
         <Link to="/home" className="chrome__book">Book</Link>
       </div>
     </header>

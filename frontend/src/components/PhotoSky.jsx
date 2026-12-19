@@ -6,9 +6,6 @@ import NebulaSky from './NebulaSky.jsx';
 import './PhotoSky.css';
 
 const MOBILE = typeof window !== 'undefined' && window.innerWidth < 768;
-// Phones get 720–900px copies: big photos decode slowly and eat GPU memory there.
-const phone = (src) => (MOBILE ? `/m/${src.split('/').pop().replace('.webp', '.jpg')}` : src);
-
 // Real photographs, one per chapter (credits in the closing chapter).
 const PHOTOS = [
   { src: '/photos/sun.webp', kind: 'sun' },
@@ -84,7 +81,7 @@ export default function PhotoSky({ starts, reducedMotion }) {
       <DeepSpace reducedMotion={reducedMotion} />
       {PHOTOS.map((ph, i) => (
         <div key={ph.src} ref={(el) => (refs.current[i] = el)} className={`photosky__layer photosky__layer--${ph.kind}`}>
-          <img src={phone(ph.src)} alt="" decoding="async" fetchpriority={i === 0 ? 'high' : 'low'} loading={i < 2 ? 'eager' : 'lazy'} />
+          <img src={ph.src} alt="" decoding="async" fetchpriority={i === 0 ? 'high' : 'low'} loading={i < 2 ? 'eager' : 'lazy'} />
           {ph.kind === 'sun' && <div className="photosky__glow" />}
         </div>
       ))}

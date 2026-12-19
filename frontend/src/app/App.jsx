@@ -7,6 +7,7 @@ import { hasWebGL, pickTier, readDeviceSignals, shouldLoadWorld } from '../lib/d
 const World = lazy(() => import('../world/World.jsx'));
 import { LENGTHS, chapterStarts } from '../lib/rig.js';
 import { useSmoothScroll } from '../lib/useSmoothScroll.js';
+import useAmbientSound from '../lib/useAmbientSound.js';
 import './App.css';
 
 export default function App() {
@@ -21,6 +22,7 @@ export default function App() {
   const [stillGone, setStillGone] = useState(false);
   const onReady = useMemo(() => () => { setReady(true); setTimeout(() => setStillGone(true), 1000); }, []);
   const chapter = useSmoothScroll(story, starts, device.reducedMotion);
+  const sound = useAmbientSound();
 
   return (
     <>
@@ -36,7 +38,7 @@ export default function App() {
         )}
         <div className="world__shade" />
       </div>
-      <Chrome chapter={chapter} />
+      <Chrome chapter={chapter} sound={sound} />
       <Chapters ref={story} />
     </>
   );
