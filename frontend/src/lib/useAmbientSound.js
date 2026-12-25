@@ -57,24 +57,25 @@ export default function useAmbientSound(disabled = false) {
     a.master.gain.linearRampToValueAtTime(v, t + secs);
   }, []);
 
-  // Fade in gently and stay at the background level.
-  const swell = useCallback(() => fadeTo(PEAK, 3), [fadeTo]);
-
   const start = useCallback(() => {
     const a = ensure();
     if (!a) return;
-    const go = () => { setUnlocked(true); swell(); };
+    const go = () => {
+      if (ref.current !== a || !enabledRef.current) return;
+      setUnlocked(true);
+      fadeTo(PEAK, 0.8);
+    };
     if (a.ctx.state === 'running') go();
     else a.ctx.resume().then(go).catch(() => {});
-  }, [ensure, swell]);
+  }, [ensure, fadeTo]);
 
   useEffect(() => {
     if (disabled) return undefined;
     const unlock = (e) => {
-      if (!enabledRef.current || e.target?.closest?.('.chrome__sound')) return;
+      if (!enabledRef.current || e.target?.closest?.('[data-sound-toggle]')) return;
       if (!ref.current || ref.current.ctx.state !== 'running') start();
     };
-    const gestures = ['pointerdown', 'keydown', 'touchstart'];
+    const gestures = ['pointerdown', 'keydown', 'click'];
     gestures.forEach((e) => window.addEventListener(e, unlock, { passive: true }));
     // Try to start immediately; succeeds only where the browser allows autoplay.
     if (enabledRef.current) start();

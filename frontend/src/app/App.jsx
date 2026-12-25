@@ -1,17 +1,15 @@
 import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import Chapters from '../chapters/Chapters.jsx';
 import Chrome from '../chrome/Chrome.jsx';
-import OpeningScene from './OpeningScene.jsx';
 import PhotoSky from '../components/PhotoSky.jsx';
 import { hasWebGL, pickTier, readDeviceSignals, shouldLoadWorld } from '../lib/device.js';
 
 const World = lazy(() => import('../world/World.jsx'));
 import { LENGTHS, chapterStarts } from '../lib/rig.js';
 import { useSmoothScroll } from '../lib/useSmoothScroll.js';
-import useAmbientSound from '../lib/useAmbientSound.js';
 import './App.css';
 
-export default function App() {
+export default function App({ sound }) {
   const device = useMemo(() => {
     const s = readDeviceSignals();
     return { reducedMotion: s.reducedMotion, tier: pickTier(s), world: s.width >= 768 && shouldLoadWorld({ ...s, webgl: hasWebGL() }) };
@@ -23,11 +21,9 @@ export default function App() {
   const [stillGone, setStillGone] = useState(false);
   const onReady = useMemo(() => () => { setReady(true); setTimeout(() => setStillGone(true), 1000); }, []);
   const chapter = useSmoothScroll(story, starts, device.reducedMotion);
-  const sound = useAmbientSound();
 
   return (
     <>
-      <OpeningScene />
       <a className="skip-link" href="#main">Skip to content</a>
       <div className="world" aria-hidden="true">
         {!stillGone && <PhotoSky starts={starts} reducedMotion={device.reducedMotion} />}

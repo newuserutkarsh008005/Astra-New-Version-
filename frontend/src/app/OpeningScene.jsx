@@ -5,7 +5,7 @@ import './OpeningScene.css';
 const motion = '(prefers-reduced-motion: no-preference)';
 
 // Phones continue into the app. On laptops the story loads behind the sunrise.
-export default function OpeningScene({ phone = false }) {
+export default function OpeningScene({ phone = false, sound }) {
   const screens = phone ? motion : `(min-width: 1024px) and ${motion}`;
   const [playing, setPlaying] = useState(() =>
     window.matchMedia(screens).matches && (phone || (!window.location.hash && window.scrollY === 0))
@@ -51,6 +51,15 @@ export default function OpeningScene({ phone = false }) {
         <div className="opening-scene__word">ASTRA</div>
         <div className="opening-scene__tag">Your sky. Your story.</div>
       </div>
+      {sound?.available && (
+        <button type="button" className="opening-scene__sound" data-sound-toggle onClick={sound.toggle}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z" />
+            <path d={sound.enabled ? 'M16 8q4 4 0 8M19 5q7 7 0 14' : 'm16 9 6 6m0-6-6 6'} />
+          </svg>
+          {sound.enabled ? 'Mute sound' : 'Play sound'}
+        </button>
+      )}
       <button type="button" className="opening-scene__skip" onClick={() => setPlaying(false)}>
         Skip intro
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">

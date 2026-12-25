@@ -17,7 +17,7 @@ export default function Chrome({ sound }) {
       </a>
       <div className="chrome__right">
         {sound?.available && (
-          <button type="button" className={`chrome__sound${sound.enabled ? ' is-on' : ''}`} onClick={sound.toggle}
+          <button type="button" data-sound-toggle className={`chrome__sound${sound.enabled ? ' is-on' : ''}`} onClick={sound.toggle}
             aria-pressed={sound.enabled} aria-label={sound.enabled ? 'Mute ambient music' : 'Play ambient music'}>
             <span /><span /><span /><span />
             {!sound.enabled && <em className="chrome__sound-hint">Sound</em>}

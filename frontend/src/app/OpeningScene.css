@@ -81,9 +81,9 @@
   animation: intro-appear 0.9s ease-out 1s both;
 }
 
+.opening-scene__sound,
 .opening-scene__skip {
   position: absolute;
-  right: var(--gutter);
   bottom: 4vh;
   display: flex;
   align-items: center;
@@ -95,6 +95,9 @@
   color: var(--ivory);
   cursor: pointer;
 }
+.opening-scene__sound { left: var(--gutter); }
+.opening-scene__skip { right: var(--gutter); }
+.opening-scene__sound:hover,
 .opening-scene__skip:hover { color: var(--dawn); }
 
 @media (max-width: 767px) {
