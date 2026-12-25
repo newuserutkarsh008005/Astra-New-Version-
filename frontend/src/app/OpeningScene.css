@@ -1,0 +1,117 @@
+.opening-scene {
+  --horizon: 65%;
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  overflow: hidden;
+  background: var(--deep-cosmos);
+  color: var(--celestial-white);
+  animation: intro-dissolve 3.6s ease-in-out forwards;
+}
+
+.opening-scene__sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 38% 37% at 50% 38%, #03050dd9, transparent),
+    radial-gradient(ellipse at center, transparent 40%, #03050dcc),
+    url('/space/sm/tarantula.jpg') center 42% / cover;
+  animation: intro-sky 3.6s ease-out both;
+}
+
+/* Place the cusp of the planet and the light source on the same horizon. */
+.opening-scene__horizon {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse max(95vw, 65vh) 90vh at 50% calc(var(--horizon) + 90vh),
+      var(--deep-cosmos) 92%, #080e20 98.7%, #22304b 99.7%,
+      #ffe1b3 100%, #e9b98a66 100.18%, #c5784733 101%, transparent 108%),
+    radial-gradient(ellipse 52% 26% at 50% var(--horizon), #ffaf5b, #c2643844 46%, transparent);
+  animation: intro-appear 1.6s ease-out both;
+}
+
+.opening-scene__horizon::before,
+.opening-scene__horizon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% var(--horizon);
+}
+
+.opening-scene__horizon::before {
+  background:
+    radial-gradient(circle at 50% var(--horizon), #fff 0.25%, #fff7d9 0.6%, #ffbd6aaa 1.4%, #f6843633 4%, transparent 12%),
+    radial-gradient(ellipse 29% 3% at 50% var(--horizon), #fffbd9, #ffb05266 20%, #ffb05218 55%, transparent);
+  animation: intro-light 3.6s var(--ease-out) both;
+}
+
+.opening-scene__horizon::after {
+  background: radial-gradient(ellipse 26% 1px at 50% var(--horizon), #fff, transparent);
+  animation: intro-appear 1.2s ease-out both;
+}
+
+.opening-scene__title {
+  position: absolute;
+  top: 40%;
+  width: 100%;
+  transform: translateY(-50%);
+  text-align: center;
+  font-family: var(--font-display);
+  animation: intro-appear 0.55s ease-in 2.25s reverse forwards;
+}
+
+.opening-scene__word {
+  font-size: min(11vw, 18vh);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;
+  background: linear-gradient(105deg, var(--ivory) 35%, #fff 45%, var(--dawn) 55%, var(--ivory) 65%) 100% 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: intro-word 2s ease-out 0.25s both;
+}
+
+.opening-scene__tag {
+  margin-top: 1.5vh;
+  font-size: clamp(1.25rem, 2vw, 2rem);
+  font-style: italic;
+  color: var(--champagne);
+  animation: intro-appear 0.9s ease-out 1s both;
+}
+
+.opening-scene__skip {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 4vh;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 0;
+  border: none;
+  background: transparent;
+  font: 500 0.875rem/1.4 var(--font-sans);
+  color: var(--ivory);
+  cursor: pointer;
+}
+.opening-scene__skip:hover { color: var(--dawn); }
+
+@media (max-width: 767px) {
+  .opening-scene { --horizon: 61%; }
+  .opening-scene__word { font-size: min(17vw, 18svh); }
+  .opening-scene__skip {
+    bottom: max(3svh, env(safe-area-inset-bottom));
+    right: max(var(--gutter), env(safe-area-inset-right));
+  }
+}
+
+@keyframes intro-appear { from { opacity: 0; } }
+@keyframes intro-dissolve { 0%, 74% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes intro-sky { from { opacity: 0; } to { opacity: 0.55; transform: scale(1.08); } }
+@keyframes intro-light { from { transform: scale(0.05); } to { transform: scale(1.35); } }
+@keyframes intro-word {
+  from { opacity: 0; transform: scale(0.94); }
+  55% { opacity: 1; }
+  to { transform: scale(1); background-position: 0 0; }
+}

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import Chapters from '../chapters/Chapters.jsx';
 import Chrome from '../chrome/Chrome.jsx';
+import OpeningScene from './OpeningScene.jsx';
 import PhotoSky from '../components/PhotoSky.jsx';
 import { hasWebGL, pickTier, readDeviceSignals, shouldLoadWorld } from '../lib/device.js';
 
@@ -26,6 +27,7 @@ export default function App() {
 
   return (
     <>
+      <OpeningScene />
       <a className="skip-link" href="#main">Skip to content</a>
       <div className="world" aria-hidden="true">
         {!stillGone && <PhotoSky starts={starts} reducedMotion={device.reducedMotion} />}
