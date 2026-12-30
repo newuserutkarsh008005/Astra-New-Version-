@@ -120,3 +120,44 @@ jobs:
             echo '- Timing and step conclusions are available in the workflow job details.'
             echo '- Test output is not copied into the platform; review raw output in GitHub Actions.'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Write bounded verification manifest
+        if: always()
+        shell: bash
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          EXPECTED_SHA: ${{ inputs.commit_sha }}
+          TASK_BRANCH: ${{ inputs.task_branch }}
+          NPM_OUTCOME: ${{ steps.npm-test.outcome }}
+          PNPM_OUTCOME: ${{ steps.pnpm-test.outcome }}
+          YARN_OUTCOME: ${{ steps.yarn-test.outcome }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const manifest = {
+            schemaVersion: 1,
+            taskId: process.env.TASK_ID,
+            commitSha: process.env.EXPECTED_SHA,
+            taskBranch: process.env.TASK_BRANCH,
+            testSteps: {
+              npm: process.env.NPM_OUTCOME || 'skipped',
+              pnpm: process.env.PNPM_OUTCOME || 'skipped',
+              yarn: process.env.YARN_OUTCOME || 'skipped'
+            }
+          };
+          const outputPath = path.join(process.env.RUNNER_TEMP, 'se-platform-verification.json');
+          fs.writeFileSync(outputPath, JSON.stringify(manifest), { encoding: 'utf8', mode: 0o600 });
+          NODE
+
+      - name: Upload bounded verification manifest
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: se-platform-verification-${{ inputs.task_id }}
+          path: ${{ runner.temp }}/se-platform-verification.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 9
+          include-hidden-files: false
