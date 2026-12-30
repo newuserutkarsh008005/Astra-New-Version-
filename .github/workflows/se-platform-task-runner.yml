@@ -1,0 +1,122 @@
+name: SE Platform task runner
+run-name: SE Platform task ${{ inputs.task_id }} commit ${{ inputs.commit_sha }} branch ${{ inputs.task_branch }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: Platform task identifier
+        required: true
+        type: string
+      commit_sha:
+        description: Exact indexed commit to check out
+        required: true
+        type: string
+      task_branch:
+        description: Isolated task branch name
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: se-platform-task-${{ inputs.task_id }}
+  cancel-in-progress: false
+
+jobs:
+  isolated-checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact approved result commit
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3
+        with:
+          ref: ${{ inputs.commit_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify the pinned commit and create a local task branch
+        shell: bash
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          EXPECTED_SHA: ${{ inputs.commit_sha }}
+          TASK_BRANCH: ${{ inputs.task_branch }}
+        run: |
+          set -euo pipefail
+          [[ "$TASK_ID" =~ ^[a-z0-9]{20,32}$ ]]
+          [[ "$EXPECTED_SHA" =~ ^[a-fA-F0-9]{40}$ ]]
+          [[ "$TASK_BRANCH" == "codex/se-task-${TASK_ID}" ]]
+          actual_sha="$(git rev-parse HEAD)"
+          [[ "${actual_sha,,}" == "${EXPECTED_SHA,,}" ]]
+          git switch --create "$TASK_BRANCH"
+          printf 'task=%s\ncommit=%s\nbranch=%s\nrunner=%s\n' "$TASK_ID" "$actual_sha" "$TASK_BRANCH" "${ImageOS:-unknown}"
+
+      - name: Install locked Node dependencies without lifecycle scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f package-lock.json ]]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          elif [[ -f pnpm-lock.yaml ]]; then
+            corepack pnpm install --frozen-lockfile --ignore-scripts
+          elif [[ -f yarn.lock ]]; then
+            corepack yarn install --immutable --mode=skip-builds
+          else
+            echo 'No supported lockfile found (npm, pnpm, or Yarn).' >&2
+            exit 1
+          fi
+
+      - name: Require a package test script
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! node -e 'const p=require("./package.json"); process.exit(p.scripts && typeof p.scripts.test === "string" ? 0 : 1)'; then
+            echo 'A package.json test script is required; no test result will be reported as passed.' >&2
+            exit 1
+          fi
+
+      - name: Run npm test --ignore-scripts
+        id: npm-test
+        if: hashFiles('package-lock.json') != ''
+        shell: bash
+        env:
+          CI: "true"
+        run: npm test --ignore-scripts
+
+      - name: Run corepack pnpm test
+        id: pnpm-test
+        if: hashFiles('package-lock.json') == '' && hashFiles('pnpm-lock.yaml') != ''
+        shell: bash
+        env:
+          CI: "true"
+        run: corepack pnpm test
+
+      - name: Run corepack yarn test
+        id: yarn-test
+        if: hashFiles('package-lock.json') == '' && hashFiles('pnpm-lock.yaml') == '' && hashFiles('yarn.lock') != ''
+        shell: bash
+        env:
+          CI: "true"
+        run: corepack yarn test
+
+      - name: Write bounded verification summary
+        if: always()
+        shell: bash
+        env:
+          NPM_OUTCOME: ${{ steps.npm-test.outcome }}
+          PNPM_OUTCOME: ${{ steps.pnpm-test.outcome }}
+          YARN_OUTCOME: ${{ steps.yarn-test.outcome }}
+          EXPECTED_SHA: ${{ inputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          {
+            echo '## SE Platform verification'
+            echo
+            echo "- Approved result commit: \`${EXPECTED_SHA}\`"
+            echo "- npm test --ignore-scripts: ${NPM_OUTCOME:-skipped}"
+            echo "- corepack pnpm test: ${PNPM_OUTCOME:-skipped}"
+            echo "- corepack yarn test: ${YARN_OUTCOME:-skipped}"
+            echo '- Timing and step conclusions are available in the workflow job details.'
+            echo '- Test output is not copied into the platform; review raw output in GitHub Actions.'
+          } >> "$GITHUB_STEP_SUMMARY"
